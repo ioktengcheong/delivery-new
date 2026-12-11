@@ -3,10 +3,10 @@
 <head>  
 <meta charset="utf-8">  
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">  
-<title>極簡送貨與驗證系統 (終極雙引擎版)</title>  
+<title>極簡送貨與驗證系統 (實體貨卡優化版)</title>  
 <!-- 引入 ZXing -->  
 <script src="https://unpkg.com/@zxing/library@latest"></script>  
-<!-- 引入 QuaggaJS (專攻1D條碼) -->  
+<!-- 引入 QuaggaJS -->  
 <script src="https://cdn.jsdelivr.net/npm/quagga@0.12.1/dist/quagga.min.js"></script>  
 <!-- 引入 JSZip -->  
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>  
@@ -104,7 +104,7 @@
   
 <div id="app" class="app hidden">  
   <header class="head">  
-    <div class="eyebrow">精簡版送貨系統 (終極雙引擎版)</div>  
+    <div class="eyebrow">精簡版送貨系統 (實體貨卡優化版)</div>  
     <h1>目的地對比與拍照驗證</h1>  
     <div class="runner">  
       <div>  
@@ -195,7 +195,7 @@
   <div class="scanbox">  
     <h3 id="pickerTitle">點一下或拖框揀格仔，放手即剪裁掃描</h3>  
     <p class="hint" style="text-align:center; margin:0 0 10px; font-weight:bold; color:#0f172a;">  
-      ⚠️ 拉框時，左右兩邊請盡量留少少空白位（唔好貼死條碼），上下拉高少少！
+      ⚠️ 左右留少少白邊，避開反光位；上下包住整條條碼即可。  
     </p>  
   
     <div id="pickerStage" class="picker-stage">  
@@ -215,10 +215,10 @@
   
     <div id="pickerFallbackBox" class="fallback-box">  
       <div style="font-size:14px; font-weight:900; color:#92400e; margin-bottom:6px;">  
-        讀唔到條碼時可直接填寫格仔名稱：  
+        條碼受反光／摺痕影響讀唔到時，可直接填寫格仔名稱：  
       </div>  
       <div class="row" style="margin-top:6px;">  
-        <input type="text" id="pickedFallbackName" placeholder="例如：燒味 / 宴會 / 48 倉" style="padding:12px; font-size:16px; border-radius:12px; border:2px solid #f59e0b; background:#fff; flex:1;">  
+        <input type="text" id="pickedFallbackName" placeholder="例如：包房 / 燒味 / 48 倉" style="padding:12px; font-size:16px; border-radius:12px; border:2px solid #f59e0b; background:#fff; flex:1;">  
         <button type="button" onclick="confirmFallbackGridValue()" style="background:#d97706; color:#fff; border:0; border-radius:12px; padding:0 16px; font-size:16px; font-weight:900; cursor:pointer; white-space:nowrap;">採用此格</button>  
       </div>  
     </div>  
@@ -242,7 +242,6 @@
 <div id="success" class="success hidden">🎉 送貨記錄已成功完成！</div>  
   
 <script>  
-// ================= 全局變數 =================  
 window.addEventListener('error', function(e) {  
   const st = document.getElementById('pickerStatusMsg');  
   if (st) { st.style.color = '#dc2626'; st.textContent = '腳本錯誤：' + e.message; }  
@@ -262,12 +261,12 @@ const key = 'simple_delivery_v3';
 let records = JSON.parse(localStorage.getItem(key) || '[]');  
 const day = new Date().toLocaleDateString('sv-SE');  
   
+const DEFAULT_BOX = { x: 0.11, y: 0.42, w: 0.78, h: 0.16 };  
 let pickerImg = null;  
-let pickerBoxNorm = { x: 0.20, y: 0.35, w: 0.60, h: 0.20 }; // 預設框加大，包住白邊  
+let pickerBoxNorm = { ...DEFAULT_BOX };  
 let isDraggingPicker = false;  
 let dragStartNorm = null;  
   
-// ================= 工具函數 =================  
 function playBeep() {  
   try {  
     const ctx = new (window.AudioContext || window.webkitAudioContext)();  
@@ -282,7 +281,6 @@ function playBeep() {
   
 function esc(s) { return String(s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])); }  
   
-// ================= 初始化 =================  
 function init() {  
   const r = JSON.parse(localStorage.getItem(key + '_runner') || 'null');  
   if (r && r.date === day) { runner = r; showApp(); }  
@@ -294,7 +292,6 @@ function init() {
 }  
 init();  
   
-// ================= 登入與基礎 UI =================  
 function checkStaffSavedType() {  
   const staffId = document.getElementById('staff').value.trim();  
   if (!staffId) return;  
@@ -340,7 +337,6 @@ function selectNewType(newType) {
   closeChangeTypeModal();  
 }  
   
-// ================= 資料處理 =================  
 function applyBinCard(v) {  
   v = (v || '').trim(); if (!v) return;  
   isNonHub = v.toLowerCase().includes('non-hub');  
@@ -396,7 +392,6 @@ function validateForm() {
   document.getElementById('wechatBtn').disabled = !isReady;  
 }  
   
-// ================= 拍照存證 =================  
 async function openProofCamera() {  
   if (!binCard) return alert('請先掃描貨卡');  
   if (!isNonHub && (!destination || binCard.code.toLowerCase() !== destination.code.toLowerCase())) return alert('請先完成目的地驗證且確保匹配成功');  
@@ -433,7 +428,6 @@ function renderPhotos() {
   validateForm();  
 }  
   
-// ================= 浮水印與完成 =================  
 function addWatermarkToImage(dataUrl, timeStr) {  
   return new Promise((resolve) => {  
     const img = new Image();  
@@ -479,7 +473,6 @@ function dataURLtoFile(dataurl, filename) {
   return new File([u8arr], filename, { type: mime });  
 }  
   
-// ================= Edge 分享專用 =================  
 async function shareToWeChatAction(rec) {  
   const textMsg = ["【送貨完成記錄】","貨卡：" + rec.binCard,"類型：" + (rec.isNonHub ? "Non-hub" : "標準配送"),"目的地：" + rec.destination,"完成時間：" + rec.completedAt].join("\n");  
   try {  
@@ -488,11 +481,9 @@ async function shareToWeChatAction(rec) {
       const watermarkedUrl = await addWatermarkToImage(rec.photos[0], rec.completedAt);  
       filesArray.push(dataURLtoFile(watermarkedUrl, "proof_" + rec.binCard + ".jpg"));  
     }  
-    // 嘗試帶檔案分享 (Edge 完美支援)  
     if (filesArray.length > 0 && navigator.canShare && navigator.canShare({ files: filesArray })) {  
       await navigator.share({ title: '送貨完成記錄', text: textMsg, files: filesArray }); return;  
     }  
-    // 退階：分享純文字  
     if (navigator.share) {  
       await navigator.share({ title: '送貨完成記錄', text: textMsg });  
       alert("⚠️ 華為機的 Edge 無法直接分享圖片，請點擊 App 內的圖片長按保存到相簿，再發送到微信。"); return;  
@@ -543,7 +534,6 @@ function renderHistory() {
 function showImageModal(src) { document.getElementById('modalImg').src = src; document.getElementById('imageModal').classList.remove('hidden'); }  
 function closeImageModal() { document.getElementById('imageModal').classList.add('hidden'); }  
   
-// ================= 選圖與框選 =================  
 function applyScannedValue(text) {  
   text = (text || '').trim(); if (!text || isDoneWithTarget) return;  
   isDoneWithTarget = true; isBusyScanning = false; playBeep();  
@@ -601,7 +591,7 @@ function setupPickerPointerEvents() {
     isDraggingPicker = true;  
     const pt = getNormPointFromClient(e.clientX, e.clientY);  
     dragStartNorm = pt;  
-    const defaultW = 0.6; const defaultH = 0.2; // 預設大框  
+    const defaultW = 0.78; const defaultH = 0.16;  
     pickerBoxNorm = { x: Math.max(0, Math.min(1 - defaultW, pt.x - defaultW / 2)), y: Math.max(0, Math.min(1 - defaultH, pt.y - defaultH / 2)), w: defaultW, h: defaultH };  
     const st = document.getElementById('pickerStatusMsg');  
     st.style.color = '#0284c7'; st.textContent = '放開手指即剪裁並掃描...';  
@@ -613,7 +603,7 @@ function setupPickerPointerEvents() {
     const minX = Math.min(dragStartNorm.x, pt.x); const minY = Math.min(dragStartNorm.y, pt.y);  
     const spanW = Math.abs(pt.x - dragStartNorm.x); const spanH = Math.abs(pt.y - dragStartNorm.y);  
     if (spanW > 0.03 || spanH > 0.02) {  
-      pickerBoxNorm = { x: Math.max(0, minX), y: Math.max(0, minY), w: Math.max(0.08, Math.min(1 - Math.max(0, minX), spanW)), h: Math.max(0.04, Math.min(1 - Math.max(0, minY), spanH)) };  
+      pickerBoxNorm = { x: Math.max(0, minX), y: Math.max(0, minY), w: Math.max(0.12, Math.min(1 - Math.max(0, minX), spanW)), h: Math.max(0.04, Math.min(1 - Math.max(0, minY), spanH)) };  
       renderPickerCanvasAndBox();  
     }  
   });  
@@ -627,7 +617,7 @@ function setupPickerPointerEvents() {
   
 function openPhotoPicker(img) {  
   pickerImg = img; isBusyScanning = false; isDoneWithTarget = false;  
-  pickerBoxNorm = { x: 0.20, y: 0.35, w: 0.60, h: 0.20 };  
+  pickerBoxNorm = { ...DEFAULT_BOX };  
   document.getElementById('pickedFallbackName').value = '';  
   const st = document.getElementById('pickerStatusMsg');  
   st.style.color = '#0284c7'; st.textContent = '已載入相片！點一下或拖框格仔，放手即自動掃描';  
@@ -645,13 +635,32 @@ function confirmFallbackGridValue() {
   const val = (document.getElementById('pickedFallbackName').value || '').trim();  
   if (!val) {  
     const st = document.getElementById('pickerStatusMsg');  
-    st.style.color = '#dc2626'; st.textContent = '請輸入格仔名稱或編號（例如：燒味 / 宴會）';  
+    st.style.color = '#dc2626'; st.textContent = '請輸入格仔名稱或編號（例如：包房 / 燒味）';  
     return;  
   }  
   applyScannedValue(val);  
 }  
   
-// ================= 核心：雙引擎安全掃描 =================  
+// ================= 🌟 核心：實體貨卡雙引擎掃描 (去模糊 + 多閾值二值化) =================  
+function buildThresholdUrl(sourceCanvas, threshold) {  
+  const cvs = document.createElement('canvas');  
+  cvs.width = sourceCanvas.width;  
+  cvs.height = sourceCanvas.height;  
+  const ctx = cvs.getContext('2d', { willReadFrequently: true });  
+  ctx.drawImage(sourceCanvas, 0, 0);  
+  try {  
+    const imgData = ctx.getImageData(0, 0, cvs.width, cvs.height);  
+    const data = imgData.data;  
+    for (let i = 0; i < data.length; i += 4) {  
+      const gray = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];  
+      const v = gray > threshold ? 255 : 0;  
+      data[i] = v; data[i + 1] = v; data[i + 2] = v;  
+    }  
+    ctx.putImageData(imgData, 0, 0);  
+  } catch (e) {}  
+  return cvs.toDataURL('image/png');  
+}  
+  
 async function decodeCroppedCell(sourceEl, sx, sy, sw, sh, onProgress) {  
   if (!window.ZXing && !window.Quagga) return { text: null, noEngine: true };  
   
@@ -660,77 +669,74 @@ async function decodeCroppedCell(sourceEl, sx, sy, sw, sh, onProgress) {
   const safeW = Math.max(10, Math.floor(sw));  
   const safeH = Math.max(10, Math.floor(sh));  
 
-  const scale = Math.min(1.5, 800 / safeW); // 限制尺寸，防止處理過慢  
+  // 適度放大，保留清晰銳利邊緣（唔做先縮再放，避免 1D 條碼線條變糊）  
+  const scale = Math.min(2.5, Math.max(1.0, 1200 / safeW));  
   const innerW = Math.floor(safeW * scale);  
   const innerH = Math.floor(safeH * scale);  
-  const paddingX = 60; // 強制左右加 60px 白邊 (Quiet Zone)  
-  const paddingY = 20;  
+  const paddingX = Math.max(90, Math.round(innerW * 0.14));  
+  const paddingY = Math.max(36, Math.round(innerH * 0.12));  
 
   const cvs = document.createElement('canvas');  
-  cvs.width = innerW + (paddingX * 2);  
-  cvs.height = innerH + (paddingY * 2);  
+  cvs.width = innerW + paddingX * 2;  
+  cvs.height = innerH + paddingY * 2;  
   const ctx = cvs.getContext('2d', { willReadFrequently: true });  
-    
-  // 填白底  
   ctx.fillStyle = '#ffffff';  
   ctx.fillRect(0, 0, cvs.width, cvs.height);  
-    
-  // 第一次繪製（原尺寸）  
-  ctx.imageSmoothingEnabled = true;   
+  ctx.imageSmoothingEnabled = true;  
+  ctx.imageSmoothingQuality = 'high';  
   ctx.drawImage(sourceEl, safeX, safeY, safeW, safeH, paddingX, paddingY, innerW, innerH);  
 
-  // 🌟 安全降噪：先縮小一半，再放大回原尺寸，抹平螢幕摩爾紋  
-  try {  
-    const tempCvs = document.createElement('canvas');  
-    tempCvs.width = Math.max(1, Math.floor(cvs.width / 2));  
-    tempCvs.height = Math.max(1, Math.floor(cvs.height / 2));  
-    const tCtx = tempCvs.getContext('2d');  
-    tCtx.imageSmoothingEnabled = true;  
-    tCtx.drawImage(cvs, 0, 0, tempCvs.width, tempCvs.height);  
-      
-    ctx.fillStyle = '#ffffff';  
-    ctx.fillRect(0, 0, cvs.width, cvs.height);  
-    ctx.imageSmoothingEnabled = true;  
-    ctx.drawImage(tempCvs, 0, 0, cvs.width, cvs.height);  
-  } catch (e) {  
-    console.warn('降噪處理跳過', e);  
-  }  
+  const candidateUrls = [  
+    cvs.toDataURL('image/png'),  
+    buildThresholdUrl(cvs, 120),  
+    buildThresholdUrl(cvs, 145)  
+  ];  
 
   const stMsg = (m) => { if (onProgress) onProgress(m); };  
-  const finalDataUrl = cvs.toDataURL('image/jpeg', 0.85);  
 
   // --- 引擎 A: ZXing ---  
   if (window.ZXing) {  
     try {  
-      stMsg('引擎 A：ZXing 深度掃描中...');  
       const hints = new Map();  
       hints.set(ZXing.DecodeHintType.TRY_HARDER, true);  
-      hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [ZXing.BarcodeFormat.CODE_128, ZXing.BarcodeFormat.CODE_39]);  
+      hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [  
+        ZXing.BarcodeFormat.CODE_128,  
+        ZXing.BarcodeFormat.CODE_39,  
+        ZXing.BarcodeFormat.EAN_13,  
+        ZXing.BarcodeFormat.EAN_8,  
+        ZXing.BarcodeFormat.UPC_A  
+      ]);  
       const zxingReader = new ZXing.BrowserMultiFormatReader(hints);  
-      const res = await zxingReader.decodeFromImageUrl(finalDataUrl);  
-      if (res && res.text) return { text: res.text, noEngine: false };  
-    } catch (e) { /* 忽略內部報錯，繼續往下走 */ }  
+      for (let i = 0; i < candidateUrls.length; i++) {  
+        stMsg(`ZXing 掃描中 (${i + 1}/${candidateUrls.length})...`);  
+        const res = await zxingReader.decodeFromImageUrl(candidateUrls[i]).catch(() => null);  
+        if (res && res.text) return { text: res.text, noEngine: false };  
+      }  
+    } catch (e) {}  
   }  
 
   // --- 引擎 B: QuaggaJS ---  
   if (window.Quagga) {  
-    stMsg('引擎 B：QuaggaJS 波形解析中...');  
     try {  
-      const qResult = await new Promise((resolve) => {  
+      const tryQuagga = (url) => new Promise((resolve) => {  
         Quagga.decodeSingle({  
-          src: finalDataUrl,  
+          src: url,  
           numOfWorkers: 0,  
-          inputStream: { size: 800, singleChannel: false },  
+          inputStream: { size: 1000, singleChannel: false },  
           locator: { patchSize: 'medium', halfSample: false },  
-          decoder: { readers: ["code_128_reader", "code_39_reader"] },  
+          decoder: { readers: ["code_128_reader", "code_39_reader", "ean_reader", "ean_8_reader"] },  
           locate: true  
         }, function(result) {  
-          if (result && result.codeResult) resolve(result.codeResult.code);  
+          if (result && result.codeResult && result.codeResult.code) resolve(result.codeResult.code);  
           else resolve(null);  
         });  
       });  
-      if (qResult) return { text: qResult, noEngine: false };  
-    } catch (e) { /* 忽略內部報錯 */ }  
+      for (let i = 0; i < candidateUrls.length; i++) {  
+        stMsg(`Quagga 掃描中 (${i + 1}/${candidateUrls.length})...`);  
+        const qResult = await tryQuagga(candidateUrls[i]);  
+        if (qResult) return { text: qResult, noEngine: false };  
+      }  
+    } catch (e) {}  
   }  
 
   return { text: null, noEngine: false };  
@@ -750,7 +756,7 @@ async function runAutoScanOnSelectedCell() {
       if (st) { st.style.color = '#059669'; st.textContent = '✓ 掃描成功：' + out.text; }  
       applyScannedValue(out.text); return;  
     }  
-    if (st) { st.style.color = '#dc2626'; st.textContent = out.noEngine ? '此瀏覽器未能載入解碼器，請手動填寫' : '呢一格太模糊（可能係翻拍屏幕）：請拉大紅框重試，或手動填寫'; }  
+    if (st) { st.style.color = '#dc2626'; st.textContent = out.noEngine ? '此瀏覽器未能載入解碼器，請手動填寫' : '呢一格未讀到條碼：請避開反光／拉闊紅框重試，或直接填寫格仔名稱'; }  
     document.getElementById('pickedFallbackName').focus();  
   } catch (err) {  
     if (st) { st.style.color = '#dc2626'; st.textContent = '掃描出錯，請手動填寫'; }  
@@ -774,7 +780,6 @@ async function handlePhotoFile(event) {
   }  
 }  
   
-// ================= 匯出報表 =================  
 async function exportDeliveryArchive() {  
   const selectedDateInput = document.getElementById('exportDate').value;  
   const exportRecords = records.filter(r => {  
