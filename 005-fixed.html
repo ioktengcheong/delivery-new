@@ -1,0 +1,1500 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>極簡送貨與驗證系統 (選格剪裁快選掃描版)</title>
+<script src="https://unpkg.com/@zxing/library@latest" onerror="loadZxingFallback()"></script>
+<script>
+function loadZxingFallback() {
+  if (window.ZXing) return;
+  const s = document.createElement('script');
+  s.src = 'https://cdn.jsdelivr.net/npm/@zxing/library@latest/umd/index.min.js';
+  s.onload = () => {
+    const st = document.getElementById('pickerStatusMsg');
+    if (st) {
+      st.style.color = '#0284c7';
+      st.textContent = '已載入備援解碼引擎，點一下或拖框格仔放手即掃描';
+    }
+  };
+  s.onerror = () => {
+    const st = document.getElementById('pickerStatusMsg');
+    if (st) {
+      st.style.color = '#0284c7';
+      st.textContent = '未能載入條碼庫，可直接點下方格仔快選或輸入名稱';
+    }
+  };
+  document.head.appendChild(s);
+}
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+  :root {
+    --ink: #0f172a;
+    --cyan: #0284c7;
+    --bg: #f8fafc;
+    --muted: #64748b;
+    --ok: #059669;
+    --bad: #dc2626;
+    --wechat: #07c160;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    font-size: 18px;
+  }
+  .app {
+    max-width: 560px;
+    margin: auto;
+    min-height: 100vh;
+    background: #fff;
+    padding-bottom: 48px;
+  }
+  .head {
+    background: #0f172a;
+    color: #fff;
+    padding: 24px;
+  }
+  .eyebrow {
+    color: #38bdf8;
+    font-size: 15px;
+    font-weight: 900;
+    letter-spacing: .1em;
+  }
+  .head h1 {
+    font-size: 26px;
+    margin: 6px 0 16px;
+  }
+  .runner {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: rgba(255,255,255,0.1);
+    padding: 16px;
+    border-radius: 16px;
+    font-size: 18px;
+  }
+  .switch-btn {
+    background: rgba(255, 255, 255, 0.2);
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    color: #fff;
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: bold;
+    cursor: pointer;
+  }
+  .switch-btn:hover {
+    background: rgba(255, 255, 255, 0.3);
+  }
+  .tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    border-bottom: 2px solid #cbd5e1;
+  }
+  .tabs button {
+    background: #fff;
+    border: 0;
+    padding: 18px;
+    font-size: 18px;
+    font-weight: 900;
+    color: #64748b;
+    cursor: pointer;
+  }
+  .tabs button.active {
+    color: #0f172a;
+    border-bottom: 4px solid var(--cyan);
+    background: #f0f9ff;
+  }
+  .card {
+    border: 2px solid #cbd5e1;
+    border-radius: 20px;
+    padding: 20px;
+    margin-bottom: 20px;
+    background: #fff;
+  }
+  .step {
+    font-size: 14px;
+    color: #0284c7;
+    font-weight: 900;
+    letter-spacing: .05em;
+  }
+  .title {
+    font-size: 22px;
+    font-weight: 900;
+    margin: 4px 0 8px;
+    color: #0f172a;
+  }
+  .hint {
+    font-size: 15px;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+  .row {
+    display: flex;
+    gap: 10px;
+    margin-top: 14px;
+    width: 100%;
+  }
+  .row input, .row select {
+    flex: 1;
+    min-width: 0;
+    background: #f1f5f9;
+    border: 2px solid #cbd5e1;
+    border-radius: 16px;
+    padding: 16px;
+    font-size: 18px;
+    outline: none;
+    font-weight: bold;
+  }
+  .status {
+    margin-top: 12px;
+    padding: 14px 16px;
+    border-radius: 14px;
+    font-weight: 900;
+    font-size: 17px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .ok {
+    background: #d1fae5;
+    color: #065f46;
+    border: 2px solid #10b981;
+  }
+  .bad {
+    background: #fee2e2;
+    color: #991b1b;
+    border: 2px solid #ef4444;
+  }
+  .tag-nonhub {
+    display: inline-block;
+    background: #f59e0b;
+    color: #fff;
+    padding: 4px 10px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: bold;
+    margin-left: 8px;
+  }
+  .tag-type {
+    display: inline-block;
+    background: #0284c7;
+    color: #fff;
+    padding: 4px 10px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: bold;
+    margin-left: 8px;
+  }
+  .camera {
+    width: 100%;
+    height: 100px;
+    border: 3px dashed #94a3b8;
+    border-radius: 16px;
+    background: #f8fafc;
+    font-size: 18px;
+    color: #334155;
+    font-weight: 900;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 14px;
+    cursor: pointer;
+  }
+  .photos {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 14px;
+  }
+  .photo {
+    position: relative;
+    width: 80px;
+    height: 80px;
+  }
+  .photo img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 12px;
+    border: 2px solid #cbd5e1;
+    cursor: pointer;
+  }
+  .photo button {
+    position: absolute;
+    right: -6px;
+    top: -6px;
+    border: 0;
+    border-radius: 50%;
+    background: #000;
+    color: #fff;
+    width: 26px;
+    height: 26px;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: bold;
+  }
+  .btn-group {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 20px;
+  }
+  .complete-btn {
+    width: 100%;
+    border: 0;
+    border-radius: 16px;
+    background: var(--ok);
+    color: #fff;
+    font-weight: 900;
+    padding: 18px;
+    font-size: 20px;
+    cursor: pointer;
+    box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+  }
+  .wechat-btn {
+    width: 100%;
+    border: 0;
+    border-radius: 16px;
+    background: var(--wechat);
+    color: #fff;
+    font-weight: 900;
+    padding: 18px;
+    font-size: 20px;
+    cursor: pointer;
+    box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+  }
+  .history-wechat-btn {
+    width: 100%;
+    border: 0;
+    border-radius: 12px;
+    background: var(--wechat);
+    color: #fff;
+    font-weight: 900;
+    padding: 12px;
+    font-size: 16px;
+    cursor: pointer;
+    margin-top: 12px;
+  }
+  button:disabled {
+    background: #e2e8f0 !important;
+    color: #94a3b8 !important;
+    cursor: not-allowed;
+    box-shadow: none !important;
+  }
+  .button-action {
+    background: #fff;
+    border: 3px solid #0284c7;
+    color: #0284c7;
+    padding: 16px;
+    border-radius: 16px;
+    font-weight: 900;
+    font-size: 18px;
+    text-align: center;
+    cursor: pointer;
+  }
+  .export-btn {
+    width: 100%;
+    border: 0;
+    border-radius: 16px;
+    background: #059669;
+    color: #fff;
+    font-weight: 900;
+    padding: 16px;
+    font-size: 18px;
+    cursor: pointer;
+    text-align: center;
+    margin-top: 14px;
+  }
+  .admin-btn {
+    width: 100%;
+    border: 0;
+    border-radius: 16px;
+    background: #dc2626;
+    color: #fff;
+    font-weight: 900;
+    padding: 16px;
+    font-size: 18px;
+    cursor: pointer;
+    text-align: center;
+    margin-top: 14px;
+  }
+  .hidden { display: none !important; }
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.85);
+    z-index: 20;
+    padding: 16px 16px 76px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .scanbox {
+    width: min(100%, 520px);
+    background: #fff;
+    border-radius: 24px;
+    padding: 20px 20px 28px;
+    position: relative;
+    z-index: 21;
+    max-height: 88vh;
+    overflow-y: auto;
+  }
+  .scanbox h3 { font-size: 21px; margin: 4px 0 8px; text-align: center; }
+
+  .picker-stage {
+    position: relative;
+    width: 100%;
+    background: #0f172a;
+    border-radius: 14px;
+    overflow: hidden;
+    touch-action: none;
+    user-select: none;
+    cursor: crosshair;
+  }
+  .picker-stage canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 44vh;
+    object-fit: contain;
+    margin: auto;
+    pointer-events: none;
+  }
+  .picker-box {
+    position: absolute;
+    border: 3px solid #ef4444;
+    background: rgba(239, 68, 68, 0.22);
+    pointer-events: none;
+    border-radius: 6px;
+  }
+  .fallback-box {
+    margin-top: 12px;
+    padding: 12px;
+    border-radius: 14px;
+    background: #fffbeb;
+    border: 2px solid #f59e0b;
+  }
+  .quick-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .chip-btn {
+    border: 2px solid #0284c7;
+    background: #f0f9ff;
+    color: #0369a1;
+    border-radius: 10px;
+    padding: 8px 12px;
+    font-size: 15px;
+    font-weight: 900;
+    cursor: pointer;
+  }
+  .chip-btn:active {
+    background: #0284c7;
+    color: #fff;
+  }
+  .chip-add-btn {
+    border: 2px dashed #059669;
+    background: #ecfdf5;
+    color: #047857;
+    border-radius: 10px;
+    padding: 8px 12px;
+    font-size: 15px;
+    font-weight: 900;
+    cursor: pointer;
+  }
+  .success {
+    position: fixed;
+    left: 20px; right: 20px; bottom: 24px;
+    max-width: 500px; margin: auto;
+    background: #059669; color: white;
+    padding: 18px; border-radius: 18px;
+    font-weight: 900; font-size: 20px;
+    z-index: 30; text-align: center;
+    box-shadow: 0 10px 15px rgba(0,0,0,0.2);
+  }
+  .login {
+    min-height: 100vh; background: #0f172a;
+    display: flex; align-items: center; justify-content: center; padding: 20px;
+  }
+  .loginbox { background: #fff; padding: 30px; border-radius: 28px; width: 100%; max-width: 460px; }
+  .login button.primary-btn {
+    width: 100%; margin-top: 20px; background: #0f172a; color: #fff; border: 0;
+    padding: 18px; border-radius: 16px; font-weight: 900; font-size: 20px; cursor: pointer;
+  }
+</style>
+</head>
+<body>
+
+<input type="file" id="nativeCameraInput" accept="image/*" capture="environment" class="hidden" onchange="handlePhotoFile(event)">
+<input type="file" id="galleryPickerInput" accept="image/*" class="hidden" onchange="handlePhotoFile(event)">
+
+<div id="login" class="login">
+  <div class="loginbox">
+    <div class="eyebrow">送貨管理系統</div>
+    <h1 style="font-size: 24px;">請輸入員工編號</h1>
+    <div class="row">
+      <input type="text" inputmode="numeric" pattern="[0-9]*" id="staff" placeholder="請輸入員工編號" oninput="checkStaffSavedType()">
+      <button type="button" class="button-action" onclick="openPickerFlow('staff')">📷 影相揀格</button>
+    </div>
+    <div style="margin-top: 20px;">
+      <label class="hint" style="font-weight: bold; font-size: 18px; display: block; margin-bottom: 8px; color: #0f172a;">選擇貨物類型：</label>
+      <div class="row" style="margin-top: 0;">
+        <select id="deliveryTypeSelect" style="font-size: 22px; padding: 18px; font-weight: bold; background: #f0f9ff; border: 3px solid #0284c7;">
+          <option value="街貨">街貨</option>
+          <option value="倉貨">倉貨</option>
+        </select>
+      </div>
+    </div>
+    <button type="button" class="primary-btn" onclick="login()">進入系統</button>
+  </div>
+</div>
+
+<div id="app" class="app hidden">
+  <header class="head">
+    <div class="eyebrow">精簡版送貨系統 (影相揀格剪裁掃描)</div>
+    <h1>目的地對比與拍照驗證</h1>
+    <div class="runner">
+      <div>
+        <span style="font-size: 20px;">送貨員：<b id="runner" style="color: #38bdf8;">-</b></span><br>
+        <span style="font-size: 18px; margin-top: 6px; display: inline-block;">類型：<b id="runnerType" style="color: #38bdf8;">-</b> <span onclick="openChangeTypeModal()" style="font-size: 16px; text-decoration: underline; cursor: pointer; margin-left: 8px; color: #38bdf8; font-weight: bold;">✏️ 更改</span></span>
+      </div>
+      <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 8px;">
+        <span style="font-size: 17px;">今日已送：<b id="transCount" style="color: #38bdf8;">0</b> 單</span>
+        <button type="button" class="switch-btn" onclick="logout()" style="font-size: 16px; padding: 8px 14px;">🔄 重新登入</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="tabs">
+    <button type="button" id="twork" class="active" onclick="tab('work')">📝 開始送貨</button>
+    <button type="button" id="thistory" onclick="tab('history')">📋 歷史記錄</button>
+  </div>
+
+  <main id="work" style="padding: 20px;">
+    <section class="card">
+      <div class="step">第一步</div>
+      <div class="title">掃描貨卡 (送貨點)</div>
+      <div class="button-action" style="margin-top: 12px;" onclick="openPickerFlow('bincard')">
+        📷 影相揀格掃描貨卡
+      </div>
+      <div id="binCardStatus"></div>
+    </section>
+
+    <section id="destCard" class="card">
+      <div class="step">第二步</div>
+      <div class="title">驗證目的地條碼</div>
+      <div class="hint">必須與第一步的貨卡目的地一致。</div>
+      <div class="button-action" style="margin-top: 12px;" onclick="openPickerFlow('dest')">
+        📍 影相揀格掃描目的地
+      </div>
+      <div id="destStatus"></div>
+    </section>
+
+    <section class="card">
+      <div class="step" id="photoStepTitle">第三步</div>
+      <div class="title">拍照存證</div>
+      <div class="camera" onclick="openProofCamera()">
+        📸 點擊開啟相機拍照
+      </div>
+      <div id="photos" class="photos"></div>
+
+      <div class="btn-group">
+        <button type="button" id="completeBtn" class="complete-btn" disabled onclick="completeDelivery(false)">✅ 完成送貨</button>
+        <button type="button" id="wechatBtn" class="wechat-btn" disabled onclick="completeDelivery(true)">💬 完成並分享至 WeChat (含照片)</button>
+      </div>
+    </section>
+  </main>
+
+  <main id="history" class="hidden" style="padding: 20px;">
+    <div class="row">
+      <input id="search" placeholder="🔍 搜尋貨卡 / 目的地 / 類型" oninput="renderHistory()">
+    </div>
+    <div class="row">
+      <input type="date" id="exportDate">
+    </div>
+    <button type="button" class="export-btn" onclick="exportDeliveryArchive()" style="background: var(--wechat);">📤 匯出並傳送至 WeChat (.zip)</button>
+    <div id="downloadArea" style="margin-top: 12px;"></div>
+
+    <button type="button" class="admin-btn" onclick="adminClearRecords()" style="margin-top: 14px;">🛡️ 管理員清空記錄 (Admin)</button>
+    <div id="records" style="margin-top: 20px;"></div>
+  </main>
+</div>
+
+<div id="typeModal" class="overlay hidden">
+  <div class="scanbox" style="text-align: center; padding: 30px;">
+    <h3 style="font-size: 24px; margin-bottom: 20px;">請選擇要更改的貨物類型</h3>
+    <div style="display: flex; flex-direction: column; gap: 16px;">
+      <button type="button" onclick="selectNewType('街貨')" style="background: #0284c7; color: white; border: none; padding: 22px; border-radius: 16px; font-size: 24px; font-weight: 900; cursor: pointer;">街貨</button>
+      <button type="button" onclick="selectNewType('倉貨')" style="background: #059669; color: white; border: none; padding: 22px; border-radius: 16px; font-size: 24px; font-weight: 900; cursor: pointer;">倉貨</button>
+      <button type="button" onclick="closeChangeTypeModal()" style="background: #64748b; color: white; border: none; padding: 16px; border-radius: 16px; font-size: 18px; font-weight: bold; cursor: pointer; margin-top: 10px;">取消</button>
+    </div>
+  </div>
+</div>
+
+<div id="imageModal" class="overlay hidden" onclick="closeImageModal()">
+  <div style="max-width: 90%; max-height: 90%; text-align: center;">
+    <img id="modalImg" style="max-width: 100%; max-height: 85vh; border-radius: 16px;" src="">
+    <p style="color: #fff; margin-top: 14px; font-size: 18px; font-weight: bold;">點擊任意處關閉圖片</p>
+  </div>
+</div>
+
+<!-- 選格剪裁 + 黑白強化掃描 + 常用格仔快選/輸入 -->
+<div id="photoPickerModal" class="overlay hidden">
+  <div class="scanbox">
+    <h3 id="pickerTitle">點一下或拖框揀格仔，放手即剪裁掃描</h3>
+    <p class="hint" style="text-align:center; margin:0 0 10px; font-weight:bold; color:#0f172a;">
+      剪裁紅框內單一格仔並做黑白強化掃描；讀唔到可直接點下方格仔掣或輸入
+    </p>
+
+    <div id="pickerStage" class="picker-stage">
+      <canvas id="pickerCanvas"></canvas>
+      <div id="pickerBox" class="picker-box"></div>
+    </div>
+
+    <div id="pickerStatusMsg" class="hint" style="text-align:center; margin-top:10px; font-weight:900; color:#0284c7;">
+      請先影相或揀相
+    </div>
+
+    <div class="row" style="margin-top:10px;">
+      <button type="button" class="complete-btn" style="flex:1; padding:12px; font-size:16px;" onclick="runAutoScanOnSelectedCell()">🔍 掃描紅框</button>
+      <button type="button" class="button-action" style="flex:1; padding:12px; font-size:16px;" onclick="triggerNativeCamera()">📸 重影</button>
+      <button type="button" class="button-action" style="flex:1; padding:12px; font-size:16px; border-color:#059669; color:#059669;" onclick="triggerGalleryPicker()">🖼️ 揀相</button>
+    </div>
+
+    <div id="pickerFallbackBox" class="fallback-box">
+      <div style="font-size:14px; font-weight:900; color:#92400e; margin-bottom:6px;">
+        常用格仔快選（點一下即填入；亦可輸入新格仔名）：
+      </div>
+      <div id="quickChipsContainer" class="quick-chips"></div>
+      <div class="row" style="margin-top:8px;">
+        <input type="text" id="pickedFallbackName" placeholder="輸入或修改格仔名稱，例如：飯 A / 冷廚 / 48 倉" style="padding:12px; font-size:16px; border-radius:12px; border:2px solid #f59e0b; background:#fff; flex:1;">
+        <button type="button" onclick="confirmFallbackGridValue()" style="background:#d97706; color:#fff; border:0; border-radius:12px; padding:0 16px; font-size:16px; font-weight:900; cursor:pointer; white-space:nowrap;">採用此格</button>
+      </div>
+    </div>
+
+    <button type="button" class="button-action" style="width:100%; margin-top:14px; padding:12px; border-color:#64748b; color:#334155;" onclick="closePhotoPicker()">關閉</button>
+  </div>
+</div>
+
+<div id="proofCamera" class="overlay hidden">
+  <div class="scanbox">
+    <h3>即時拍照存證</h3>
+    <video id="proofVideo" autoplay muted playsinline style="width:100%; height:300px; object-fit:cover; border-radius:16px; background:#000;"></video>
+    <canvas id="proofCanvas" class="hidden"></canvas>
+    <div class="row" style="margin-top: 20px;">
+      <button type="button" class="button-action" style="flex:1;" onclick="closeProofCamera()">取消</button>
+      <button type="button" class="complete-btn" style="flex:2;" onclick="takeProofPhoto()">📸 拍照</button>
+    </div>
+  </div>
+</div>
+
+<div id="success" class="success hidden">🎉 送貨記錄已成功完成！</div>
+
+<script>
+window.addEventListener('error', function(e) {
+  const st = document.getElementById('pickerStatusMsg');
+  if (st) {
+    st.style.color = '#dc2626';
+    st.textContent = '腳本錯誤：' + e.message;
+  }
+});
+
+let runner = null;
+let binCard = null;
+let isNonHub = false;
+let destination = null;
+let photos = [];
+let scanTarget = null;
+let isBusyScanning = false;
+let isDoneWithTarget = false;
+let currentObjectUrl = null;
+
+const key = 'simple_delivery_v3';
+let records = JSON.parse(localStorage.getItem(key) || '[]');
+const day = new Date().toLocaleDateString('sv-SE');
+const REQUIRED_BARCODE_FORMATS = ['code_128', 'code_39', 'ean_13', 'qr_code', 'codabar', 'itf'];
+
+const DEFAULT_CELL_NAMES = [
+  '飯 A', '冷廚', '包房', '48 倉', '優質西', '肉房',
+  '菜房', '熱廚', '點心', '飯 C', '燒味', '宴會'
+];
+
+let pickerImg = null;
+let pickerBoxNorm = { x: 0.12, y: 0.22, w: 0.36, h: 0.14 };
+let isDraggingPicker = false;
+let dragStartNorm = null;
+
+function getSavedCellNames() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(key + '_custom_cells') || '[]');
+    const merged = Array.from(new Set([...(Array.isArray(raw) ? raw : []), ...DEFAULT_CELL_NAMES]));
+    return merged.slice(0, 20);
+  } catch (e) {
+    return DEFAULT_CELL_NAMES.slice();
+  }
+}
+
+function saveCustomCellName(name) {
+  const clean = (name || '').trim();
+  if (!clean) return;
+  try {
+    const raw = JSON.parse(localStorage.getItem(key + '_custom_cells') || '[]');
+    const next = Array.from(new Set([clean, ...(Array.isArray(raw) ? raw : [])])).slice(0, 12);
+    localStorage.setItem(key + '_custom_cells', JSON.stringify(next));
+  } catch (e) {}
+}
+
+function renderQuickChips() {
+  const container = document.getElementById('quickChipsContainer');
+  if (!container) return;
+  const names = getSavedCellNames();
+  container.innerHTML = names.map(name => `
+    <button type="button" class="chip-btn" onclick="selectQuickCell('${esc(name).replace(/'/g, "\'")}')">${esc(name)}</button>
+  `).join('');
+}
+
+function selectQuickCell(name) {
+  document.getElementById('pickedFallbackName').value = name;
+  applyScannedValue(name);
+}
+
+function playBeep() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(1050, ctx.currentTime);
+    gain.gain.setValueAtTime(0.15, ctx.currentTime);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.12);
+  } catch (e) {}
+}
+
+function init() {
+  renderQuickChips();
+  const r = JSON.parse(localStorage.getItem(key + '_runner') || 'null');
+  if (r && r.date === day) {
+    runner = r;
+    showApp();
+  }
+  document.getElementById('exportDate').value = new Date().toISOString().slice(0, 10);
+  setupPickerPointerEvents();
+  window.addEventListener('resize', () => {
+    if (pickerImg && !document.getElementById('photoPickerModal').classList.contains('hidden')) {
+      renderPickerCanvasAndBox();
+    }
+  });
+}
+init();
+
+function checkStaffSavedType() {
+  const staffId = document.getElementById('staff').value.trim();
+  if (!staffId) return;
+  const savedType = localStorage.getItem(key + '_type_' + staffId);
+  if (savedType) document.getElementById('deliveryTypeSelect').value = savedType;
+}
+
+function login() {
+  const staff = document.getElementById('staff').value.trim();
+  if (!staff) return alert('請輸入員工編號');
+  const deliveryType = document.getElementById('deliveryTypeSelect').value;
+  localStorage.setItem(key + '_type_' + staff, deliveryType);
+  runner = { staffId: staff, deliveryType: deliveryType, date: day };
+  localStorage.setItem(key + '_runner', JSON.stringify(runner));
+  showApp();
+}
+
+function logout() {
+  localStorage.removeItem(key + '_runner');
+  runner = null;
+  document.getElementById('staff').value = '';
+  document.getElementById('app').classList.add('hidden');
+  document.getElementById('login').classList.remove('hidden');
+}
+
+function showApp() {
+  document.getElementById('login').classList.add('hidden');
+  document.getElementById('app').classList.remove('hidden');
+  document.getElementById('runner').textContent = runner.staffId;
+  document.getElementById('runnerType').textContent = runner.deliveryType || '街貨';
+  updateCountDisplay();
+}
+
+function openChangeTypeModal() { document.getElementById('typeModal').classList.remove('hidden'); }
+function closeChangeTypeModal() { document.getElementById('typeModal').classList.add('hidden'); }
+function selectNewType(newType) {
+  if (runner) {
+    runner.deliveryType = newType;
+    localStorage.setItem(key + '_type_' + runner.staffId, newType);
+    localStorage.setItem(key + '_runner', JSON.stringify(runner));
+    document.getElementById('runnerType').textContent = newType;
+  }
+  closeChangeTypeModal();
+}
+
+function applyBinCard(v) {
+  v = (v || '').trim();
+  if (!v) return;
+  isNonHub = v.toLowerCase().includes('non-hub');
+  binCard = { code: v, time: new Date().toLocaleString('zh-HK', { hour12: false }) };
+
+  const destCard = document.getElementById('destCard');
+  const photoStepTitle = document.getElementById('photoStepTitle');
+
+  if (isNonHub) {
+    destCard.classList.add('hidden');
+    photoStepTitle.textContent = '第二步';
+    destination = null;
+    document.getElementById('binCardStatus').innerHTML = `
+      <div class="status ok">
+        <span>✓ 貨卡: ${esc(v)} <span class="tag-nonhub">Non-hub 免對比</span></span>
+        <b onclick="resetBinCard()" style="cursor:pointer;">×</b>
+      </div>`;
+  } else {
+    destCard.classList.remove('hidden');
+    photoStepTitle.textContent = '第三步';
+    document.getElementById('binCardStatus').innerHTML = `
+      <div class="status ok">
+        <span>✓ 貨卡: ${esc(v)}</span>
+        <b onclick="resetBinCard()" style="cursor:pointer;">×</b>
+      </div>`;
+    if (destination) verifyMatch();
+  }
+  validateForm();
+}
+
+function resetBinCard() {
+  binCard = null;
+  isNonHub = false;
+  destination = null;
+  document.getElementById('binCardStatus').innerHTML = '';
+  document.getElementById('destStatus').innerHTML = '';
+  document.getElementById('destCard').classList.remove('hidden');
+  document.getElementById('photoStepTitle').textContent = '第三步';
+  validateForm();
+}
+
+function resetDestination() {
+  destination = null;
+  document.getElementById('destStatus').innerHTML = '';
+  validateForm();
+}
+
+function applyDestination(v) {
+  v = (v || '').trim();
+  if (!v) return;
+  destination = { code: v, time: new Date().toLocaleString('zh-HK', { hour12: false }) };
+  verifyMatch();
+  validateForm();
+}
+
+function verifyMatch() {
+  if (!binCard) return;
+  const destStatus = document.getElementById('destStatus');
+  if (binCard.code.toLowerCase() === destination.code.toLowerCase()) {
+    destStatus.innerHTML = `
+      <div class="status ok">
+        <span>✓ 驗證成功 (對應一致): ${esc(destination.code)}</span>
+        <b onclick="resetDestination()" style="cursor:pointer;">×</b>
+      </div>`;
+  } else {
+    destStatus.innerHTML = `
+      <div class="status bad">
+        <span>❌ 驗證失敗：目的地不匹配！</span>
+        <b onclick="resetDestination()" style="cursor:pointer;">×</b>
+      </div>`;
+  }
+}
+
+function validateForm() {
+  let isReady = false;
+  if (isNonHub) {
+    isReady = !!(binCard && photos.length > 0);
+  } else {
+    const isMatched = !!(binCard && destination && (binCard.code.toLowerCase() === destination.code.toLowerCase()));
+    isReady = !!(isMatched && photos.length > 0);
+  }
+  document.getElementById('completeBtn').disabled = !isReady;
+  document.getElementById('wechatBtn').disabled = !isReady;
+}
+
+async function openProofCamera() {
+  if (!binCard) return alert('請先掃描貨卡');
+  if (!isNonHub && (!destination || binCard.code.toLowerCase() !== destination.code.toLowerCase())) {
+    return alert('請先完成目的地驗證且確保匹配成功');
+  }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    return alert('此瀏覽器不支援即時相機，請用支援相機嘅瀏覽器開啟');
+  }
+  document.getElementById('proofCamera').classList.remove('hidden');
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+      audio: false
+    });
+    const video = document.getElementById('proofVideo');
+    video.srcObject = stream;
+    await video.play();
+  } catch (e) {
+    alert('無法開啟相機，請檢查相機權限');
+    closeProofCamera();
+  }
+}
+
+function takeProofPhoto() {
+  const video = document.getElementById('proofVideo');
+  const canvas = document.getElementById('proofCanvas');
+  if (!video.videoWidth) return;
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  canvas.getContext('2d').drawImage(video, 0, 0);
+  photos.push(canvas.toDataURL('image/jpeg', 0.72));
+  closeProofCamera();
+  renderPhotos();
+}
+
+function closeProofCamera() {
+  const video = document.getElementById('proofVideo');
+  if (video && video.srcObject) {
+    video.srcObject.getTracks().forEach(t => t.stop());
+    video.pause();
+    video.srcObject = null;
+  }
+  document.getElementById('proofCamera').classList.add('hidden');
+}
+
+function renderPhotos() {
+  document.getElementById('photos').innerHTML = photos.map((p, i) => `
+    <div class="photo">
+      <img src="${p}" onclick="showImageModal('${p}')">
+      <button type="button" onclick="photos.splice(${i}, 1); renderPhotos()">×</button>
+    </div>
+  `).join('');
+  validateForm();
+}
+
+function addWatermarkToImage(dataUrl, timeStr) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = img.width;
+      canvas.height = img.height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      const text1 = "✅ 已送達";
+      const text2 = "時間: " + timeStr;
+      const fontSize = Math.max(26, Math.round(canvas.width / 30));
+      ctx.font = "bold " + fontSize + "px sans-serif";
+      const padding = 20;
+      const maxW = Math.max(ctx.measureText(text1).width, ctx.measureText(text2).width);
+      const x = canvas.width - maxW - padding - 20;
+      const y = canvas.height - padding - fontSize * 2;
+      ctx.fillStyle = "rgba(0, 0, 0, 0.65)";
+      ctx.fillRect(x - 15, y - 10, maxW + 30, fontSize * 2.8 + 15);
+      ctx.fillStyle = "#00ff66";
+      ctx.fillText(text1, x, y + fontSize);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold " + Math.round(fontSize * 0.8) + "px sans-serif";
+      ctx.fillText(text2, x, y + fontSize * 2 + 5);
+      resolve(canvas.toDataURL('image/jpeg', 0.75));
+    };
+    img.src = dataUrl;
+  });
+}
+
+function completeDelivery(shareToWeChat = false) {
+  const completedTime = new Date().toLocaleString('zh-HK', { hour12: false });
+  const rec = {
+    id: 'DLV-' + Date.now(),
+    runner: runner,
+    deliveryType: runner.deliveryType || '街貨',
+    binCard: binCard.code,
+    isNonHub: isNonHub,
+    destination: isNonHub ? 'Non-hub (直達)' : destination.code,
+    photos: photos,
+    completedAt: completedTime
+  };
+  records.unshift(rec);
+  try {
+    localStorage.setItem(key, JSON.stringify(records));
+  } catch (err) {
+    alert('儲存空間不足！請使用下方 Admin 清空舊記錄。');
+    records.pop();
+    return;
+  }
+  if (shareToWeChat) shareToWeChatAction(rec);
+  resetBinCard();
+  photos = [];
+  renderPhotos();
+  updateCountDisplay();
+  const succ = document.getElementById('success');
+  succ.classList.remove('hidden');
+  setTimeout(() => succ.classList.add('hidden'), 2000);
+}
+
+function dataURLtoFile(dataurl, filename) {
+  const arr = dataurl.split(',');
+  const mime = arr[0].match(/:(.*?);/)[1];
+  const bstr = atob(arr[1]);
+  let n = bstr.length;
+  const u8arr = new Uint8Array(n);
+  while (n--) u8arr[n] = bstr.charCodeAt(n);
+  return new File([u8arr], filename, { type: mime });
+}
+
+async function shareToWeChatAction(rec) {
+  const textMsg = [
+    "【送貨完成記錄與照片】",
+    "貨卡：" + rec.binCard,
+    "類型：" + (rec.isNonHub ? "Non-hub" : "標準配送"),
+    "目的地：" + rec.destination,
+    "完成時間：" + rec.completedAt
+  ].join("
+");
+
+  try {
+    const filesArray = [];
+    if (rec.photos && rec.photos.length > 0) {
+      for (let i = 0; i < rec.photos.length; i++) {
+        const watermarkedUrl = await addWatermarkToImage(rec.photos[i], rec.completedAt);
+        filesArray.push(dataURLtoFile(watermarkedUrl, "proof_" + (i + 1) + ".jpg"));
+      }
+    }
+    if (filesArray.length > 0 && navigator.canShare && navigator.canShare({ files: filesArray })) {
+      await navigator.share({ title: '送貨完成記錄與照片', text: textMsg, files: filesArray });
+      return;
+    }
+    if (navigator.share) {
+      await navigator.share({ title: '送貨完成記錄', text: textMsg });
+      return;
+    }
+    throw new Error('不支援 share API');
+  } catch (err) {
+    if (err && err.name !== 'AbortError') {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        try { await navigator.clipboard.writeText(textMsg); } catch (e) {}
+        alert('已複製文字記錄，請於 WeChat 貼上並附上相片。');
+      } else {
+        alert(textMsg);
+      }
+    }
+  }
+}
+
+function shareHistoryRecord(id) {
+  const rec = records.find(r => r.id === id);
+  if (rec) shareToWeChatAction(rec);
+}
+
+function adminClearRecords() {
+  const pwd = prompt('請輸入管理員密碼以清空記錄：');
+  if (pwd === '888888') {
+    records = [];
+    localStorage.removeItem(key);
+    renderHistory();
+    updateCountDisplay();
+    alert('已成功清空所有歷史記錄與相片空間！');
+  } else if (pwd !== null) {
+    alert('密碼錯誤！');
+  }
+}
+
+function updateCountDisplay() {
+  document.getElementById('transCount').textContent = records.filter(r => r.runner && r.runner.staffId === runner?.staffId).length;
+}
+
+function tab(x) {
+  document.getElementById('work').classList.toggle('hidden', x !== 'work');
+  document.getElementById('history').classList.toggle('hidden', x !== 'history');
+  document.getElementById('twork').classList.toggle('active', x === 'work');
+  document.getElementById('thistory').classList.toggle('active', x === 'history');
+  if (x === 'history') renderHistory();
+}
+
+function renderHistory() {
+  const q = document.getElementById('search').value.toLowerCase();
+  const filtered = records.filter(r => (r.binCard + r.destination + (r.deliveryType || '')).toLowerCase().includes(q));
+  document.getElementById('records').innerHTML = filtered.map(r => `
+    <div class="card">
+      <div style="font-size: 18px; font-weight: bold;">貨卡：${esc(r.binCard)} ${r.isNonHub ? '<span class="tag-nonhub">Non-hub</span>':''} <span class="tag-type">${esc(r.deliveryType || '街貨')}</span></div>
+      <div class="hint">目的地：${esc(r.destination)} | 送貨員：${esc(r.runner?.staffId)}</div>
+      <div class="hint">完成時間：${esc(r.completedAt)}</div>
+      <div class="photos" style="margin-top:8px;">
+        ${r.photos.map(p => `<div class="photo"><img src="${p}" onclick="showImageModal('${p}')"></div>`).join('')}
+      </div>
+      <button type="button" class="history-wechat-btn" onclick="shareHistoryRecord('${r.id}')">💬 再次分享至 WeChat (含照片)</button>
+    </div>
+  `).join('');
+}
+
+function showImageModal(src) {
+  document.getElementById('modalImg').src = src;
+  document.getElementById('imageModal').classList.remove('hidden');
+}
+function closeImageModal() { document.getElementById('imageModal').classList.add('hidden'); }
+
+function applyScannedValue(text) {
+  text = (text || '').trim();
+  if (!text || isDoneWithTarget) return;
+  isDoneWithTarget = true;
+  isBusyScanning = false;
+  if (scanTarget !== 'staff') saveCustomCellName(text);
+  renderQuickChips();
+  playBeep();
+  if (navigator.vibrate) navigator.vibrate(100);
+
+  if (scanTarget === 'staff') {
+    document.getElementById('staff').value = text;
+    checkStaffSavedType();
+  } else if (scanTarget === 'bincard') {
+    applyBinCard(text);
+  } else if (scanTarget === 'dest') {
+    applyDestination(text);
+  }
+  closePhotoPicker();
+}
+
+function openPickerFlow(target) {
+  scanTarget = target;
+  isDoneWithTarget = false;
+  isBusyScanning = false;
+  renderQuickChips();
+  document.getElementById('pickerTitle').textContent =
+    target === 'staff' ? '影相揀員工證格仔' :
+    (target === 'bincard' ? '影相揀貨卡格仔' : '影相揀目的地格仔');
+  triggerNativeCamera();
+}
+
+function triggerNativeCamera() {
+  if (isDoneWithTarget) return;
+  const input = document.getElementById('nativeCameraInput');
+  input.value = '';
+  input.click();
+}
+
+function triggerGalleryPicker() {
+  if (isDoneWithTarget) return;
+  const input = document.getElementById('galleryPickerInput');
+  input.value = '';
+  input.click();
+}
+
+function renderPickerCanvasAndBox() {
+  if (!pickerImg) return;
+  const stage = document.getElementById('pickerStage');
+  const canvas = document.getElementById('pickerCanvas');
+  const boxEl = document.getElementById('pickerBox');
+
+  const natW = pickerImg.naturalWidth || pickerImg.width;
+  const natH = pickerImg.naturalHeight || pickerImg.height;
+  canvas.width = natW;
+  canvas.height = natH;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(pickerImg, 0, 0, natW, natH);
+
+  const stageRect = stage.getBoundingClientRect();
+  const canvasRect = canvas.getBoundingClientRect();
+  if (!stageRect.width || !canvasRect.width) return;
+
+  const offsetX = canvasRect.left - stageRect.left;
+  const offsetY = canvasRect.top - stageRect.top;
+
+  boxEl.style.left = (offsetX + pickerBoxNorm.x * canvasRect.width) + 'px';
+  boxEl.style.top = (offsetY + pickerBoxNorm.y * canvasRect.height) + 'px';
+  boxEl.style.width = (pickerBoxNorm.w * canvasRect.width) + 'px';
+  boxEl.style.height = (pickerBoxNorm.h * canvasRect.height) + 'px';
+}
+
+function getNormPointFromClient(clientX, clientY) {
+  const canvas = document.getElementById('pickerCanvas');
+  const rect = canvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return { x: 0.5, y: 0.5 };
+  const nx = Math.min(0.98, Math.max(0.02, (clientX - rect.left) / rect.width));
+  const ny = Math.min(0.98, Math.max(0.02, (clientY - rect.top) / rect.height));
+  return { x: nx, y: ny };
+}
+
+function setupPickerPointerEvents() {
+  const stage = document.getElementById('pickerStage');
+  if (!stage) return;
+
+  stage.addEventListener('pointerdown', (e) => {
+    if (!pickerImg || isBusyScanning || isDoneWithTarget) return;
+    if (typeof stage.setPointerCapture === 'function') {
+      try { stage.setPointerCapture(e.pointerId); } catch (err) {}
+    }
+    isDraggingPicker = true;
+    const pt = getNormPointFromClient(e.clientX, e.clientY);
+    dragStartNorm = pt;
+    const defaultW = 0.36;
+    const defaultH = 0.14;
+    pickerBoxNorm = {
+      x: Math.max(0, Math.min(1 - defaultW, pt.x - defaultW / 2)),
+      y: Math.max(0, Math.min(1 - defaultH, pt.y - defaultH / 2)),
+      w: defaultW,
+      h: defaultH
+    };
+    const st = document.getElementById('pickerStatusMsg');
+    st.style.color = '#0284c7';
+    st.textContent = '放開手指即剪裁並掃描紅框格仔...';
+    renderPickerCanvasAndBox();
+  });
+
+  stage.addEventListener('pointermove', (e) => {
+    if (!isDraggingPicker || !dragStartNorm) return;
+    const pt = getNormPointFromClient(e.clientX, e.clientY);
+    const minX = Math.min(dragStartNorm.x, pt.x);
+    const minY = Math.min(dragStartNorm.y, pt.y);
+    const spanW = Math.abs(pt.x - dragStartNorm.x);
+    const spanH = Math.abs(pt.y - dragStartNorm.y);
+
+    if (spanW > 0.03 || spanH > 0.02) {
+      pickerBoxNorm = {
+        x: Math.max(0, minX),
+        y: Math.max(0, minY),
+        w: Math.max(0.08, Math.min(1 - Math.max(0, minX), spanW)),
+        h: Math.max(0.04, Math.min(1 - Math.max(0, minY), spanH))
+      };
+      renderPickerCanvasAndBox();
+    }
+  });
+
+  const onPointerRelease = () => {
+    if (!isDraggingPicker) return;
+    isDraggingPicker = false;
+    dragStartNorm = null;
+    if (pickerImg && !isBusyScanning && !isDoneWithTarget) {
+      runAutoScanOnSelectedCell();
+    }
+  };
+
+  stage.addEventListener('pointerup', onPointerRelease);
+  stage.addEventListener('pointercancel', onPointerRelease);
+}
+
+function openPhotoPicker(img) {
+  pickerImg = img;
+  isBusyScanning = false;
+  isDoneWithTarget = false;
+  pickerBoxNorm = { x: 0.12, y: 0.22, w: 0.36, h: 0.14 };
+  document.getElementById('pickedFallbackName').value = '';
+  renderQuickChips();
+  const st = document.getElementById('pickerStatusMsg');
+  st.style.color = '#0284c7';
+  st.textContent = '已載入相片！點一下或拖框格仔，放手即自動掃描';
+  document.getElementById('photoPickerModal').classList.remove('hidden');
+
+  requestAnimationFrame(() => {
+    renderPickerCanvasAndBox();
+    setTimeout(renderPickerCanvasAndBox, 60);
+  });
+}
+
+function closePhotoPicker() {
+  document.getElementById('photoPickerModal').classList.add('hidden');
+  pickerImg = null;
+  isBusyScanning = false;
+  isDraggingPicker = false;
+  dragStartNorm = null;
+  if (currentObjectUrl) {
+    URL.revokeObjectURL(currentObjectUrl);
+    currentObjectUrl = null;
+  }
+}
+
+function confirmFallbackGridValue() {
+  const val = (document.getElementById('pickedFallbackName').value || '').trim();
+  if (!val) {
+    const st = document.getElementById('pickerStatusMsg');
+    st.style.color = '#dc2626';
+    st.textContent = '請點選上方常用格仔掣或輸入格仔名稱';
+    return;
+  }
+  applyScannedValue(val);
+}
+
+// 黃底卡紙黑白二值化，避免 contrast 令幼條碼黐埋
+function buildThresholdCanvas(sourceEl, sx, sy, sw, sh, scaleFactor, thresholdVal) {
+  const safeX = Math.max(0, Math.floor(sx));
+  const safeY = Math.max(0, Math.floor(sy));
+  const safeW = Math.max(10, Math.floor(sw));
+  const safeH = Math.max(10, Math.floor(sh));
+
+  const pad = Math.round(Math.max(safeW, safeH) * scaleFactor * 0.14);
+  const innerW = Math.min(2200, Math.max(420, Math.floor(safeW * scaleFactor)));
+  const innerH = Math.min(1400, Math.max(220, Math.floor(safeH * scaleFactor)));
+
+  const canvas = document.createElement('canvas');
+  canvas.width = innerW + pad * 2;
+  canvas.height = innerH + pad * 2;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(sourceEl, safeX, safeY, safeW, safeH, pad, pad, innerW, innerH);
+
+  const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const d = imgData.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+    const v = lum > thresholdVal ? 255 : 0;
+    d[i] = v;
+    d[i + 1] = v;
+    d[i + 2] = v;
+  }
+  ctx.putImageData(imgData, 0, 0);
+  return canvas;
+}
+
+function buildPlainCroppedCanvas(sourceEl, sx, sy, sw, sh, scaleFactor) {
+  const safeX = Math.max(0, Math.floor(sx));
+  const safeY = Math.max(0, Math.floor(sy));
+  const safeW = Math.max(10, Math.floor(sw));
+  const safeH = Math.max(10, Math.floor(sh));
+
+  const pad = Math.round(Math.max(safeW, safeH) * scaleFactor * 0.14);
+  const innerW = Math.min(2200, Math.max(420, Math.floor(safeW * scaleFactor)));
+  const innerH = Math.min(1400, Math.max(220, Math.floor(safeH * scaleFactor)));
+
+  const canvas = document.createElement('canvas');
+  canvas.width = innerW + pad * 2;
+  canvas.height = innerH + pad * 2;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(sourceEl, safeX, safeY, safeW, safeH, pad, pad, innerW, innerH);
+  return canvas;
+}
+
+async function decodeCroppedCell(sourceEl, sx, sy, sw, sh, onProgress) {
+  let detector = null;
+  if (typeof window.BarcodeDetector !== 'undefined') {
+    try {
+      let formats = REQUIRED_BARCODE_FORMATS;
+      if (typeof window.BarcodeDetector.getSupportedFormats === 'function') {
+        const sup = await window.BarcodeDetector.getSupportedFormats();
+        const set = new Set((sup || []).map(f => String(f).toLowerCase()));
+        formats = REQUIRED_BARCODE_FORMATS.filter(f => set.has(f.toLowerCase()));
+      }
+      if (formats.length > 0) detector = new window.BarcodeDetector({ formats });
+    } catch (e) { detector = null; }
+  }
+
+  let zxingReader = null;
+  if (window.ZXing && typeof ZXing.BrowserMultiFormatReader === 'function') {
+    try { zxingReader = new ZXing.BrowserMultiFormatReader(); } catch (e) { zxingReader = null; }
+  }
+
+  if (!detector && !zxingReader) {
+    return { text: null, noEngine: true };
+  }
+
+  const candidates = [
+    { label: '原色放大', cvs: buildPlainCroppedCanvas(sourceEl, sx, sy, sw, sh, 2.5) },
+    { label: '黑白強化(135)', cvs: buildThresholdCanvas(sourceEl, sx, sy, sw, sh, 2.8, 135) },
+    { label: '黑白強化(115)', cvs: buildThresholdCanvas(sourceEl, sx, sy, sw, sh, 3.0, 115) },
+    { label: '黑白強化(155)', cvs: buildThresholdCanvas(sourceEl, sx, sy, sw, sh, 3.0, 155) }
+  ];
+
+  for (let i = 0; i < candidates.length; i++) {
+    const item = candidates[i];
+    if (onProgress) onProgress(`正在剪裁並掃描 (${i + 1}/${candidates.length}：${item.label})...`);
+
+    if (detector) {
+      try {
+        const res = await detector.detect(item.cvs);
+        if (res && res.length > 0 && res[0].rawValue) {
+          return { text: res[0].rawValue, noEngine: false };
+        }
+      } catch (e) {}
+    }
+
+    if (zxingReader) {
+      try {
+        const url = item.cvs.toDataURL('image/jpeg', 0.95);
+        const res = await zxingReader.decodeFromImageUrl(url);
+        if (res && res.text) {
+          return { text: res.text, noEngine: false };
+        }
+      } catch (e) {}
+    }
+  }
+
+  return { text: null, noEngine: false };
+}
+
+async function runAutoScanOnSelectedCell() {
+  const st = document.getElementById('pickerStatusMsg');
+  if (!pickerImg) {
+    if (st) {
+      st.style.color = '#dc2626';
+      st.textContent = '未有相片，請先按「重影」或「揀相」';
+    }
+    return;
+  }
+  if (isBusyScanning || isDoneWithTarget) return;
+
+  isBusyScanning = true;
+  if (st) {
+    st.style.color = '#0284c7';
+    st.textContent = '正在剪裁紅框範圍並掃描...';
+  }
+
+  try {
+    const natW = pickerImg.naturalWidth || pickerImg.width;
+    const natH = pickerImg.naturalHeight || pickerImg.height;
+    const sx = pickerBoxNorm.x * natW;
+    const sy = pickerBoxNorm.y * natH;
+    const sw = pickerBoxNorm.w * natW;
+    const sh = pickerBoxNorm.h * natH;
+
+    const out = await decodeCroppedCell(pickerImg, sx, sy, sw, sh, (msg) => {
+      if (st) st.textContent = msg;
+    });
+
+    if (out.text) {
+      if (st) {
+        st.style.color = '#059669';
+        st.textContent = '✓ 掃描成功：' + out.text;
+      }
+      applyScannedValue(out.text);
+      return;
+    }
+
+    if (st) {
+      st.style.color = '#d97706';
+      st.textContent = '未能自動讀出條碼：請直接點下方格仔掣或輸入名稱';
+    }
+    document.getElementById('pickedFallbackName').focus();
+  } catch (err) {
+    if (st) {
+      st.style.color = '#d97706';
+      st.textContent = '未能自動讀出條碼：請直接點下方格仔掣或輸入名稱';
+    }
+  } finally {
+    isBusyScanning = false;
+  }
+}
+
+async function handlePhotoFile(event) {
+  const file = event.target && event.target.files && event.target.files[0];
+  if (!file || isDoneWithTarget) return;
+
+  document.getElementById('photoPickerModal').classList.remove('hidden');
+  const st = document.getElementById('pickerStatusMsg');
+  st.style.color = '#0284c7';
+  st.textContent = '⏳ 正在載入相片...';
+
+  if (currentObjectUrl) {
+    URL.revokeObjectURL(currentObjectUrl);
+    currentObjectUrl = null;
+  }
+
+  try {
+    currentObjectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    await new Promise((resolve, reject) => {
+      img.onload = resolve;
+      img.onerror = reject;
+      img.src = currentObjectUrl;
+    });
+    openPhotoPicker(img);
+  } catch (err) {
+    st.style.color = '#dc2626';
+    st.textContent = '讀取相片失敗，請再影相或揀相';
+  }
+}
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+}
+
+async function exportDeliveryArchive() {
+  const selectedDateInput = document.getElementById('exportDate').value;
+  const exportRecords = records.filter(r => {
+    if (!selectedDateInput) return true;
+    const parts = (r.completedAt || '').split(' ')[0].split('/');
+    let rDate = r.completedAt || '';
+    if (parts.length === 3) {
+      rDate = `${parts[2]}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}`;
+    }
+    return rDate === selectedDateInput;
+  });
+
+  if (exportRecords.length === 0) return alert("所選日期沒有可匯出的送貨記錄。");
+  if (typeof JSZip === "undefined") return alert("打包套件載入中或連線異常，請稍後再試。");
+
+  const zip = new JSZip();
+  let csv = "ID,StaffNumber,DeliveryType,BinCard,Destination,CompleteTime,PhotoFiles
+";
+  const photoFolder = zip.folder("Photos");
+  let globalPhotoCounter = 1;
+
+  exportRecords.forEach((r) => {
+    const photoFiles = [];
+    (r.photos || []).forEach((photoSrc) => {
+      const staffId = r.runner?.staffId || 'unknown';
+      const dateParts = (r.completedAt || '').split(' ')[0].split('/');
+      let dateStr = day.replace(/-/g, '');
+      if (dateParts.length === 3) {
+        dateStr = `${dateParts[2]}${dateParts[1].padStart(2, '0')}${dateParts[0].padStart(2, '0')}`;
+      }
+      const seq = String(globalPhotoCounter++).padStart(7, '0');
+      const filename = `${staffId}_${dateStr}_${seq}.jpg`;
+      photoFiles.push(`Photos/${filename}`);
+      const comma = photoSrc.indexOf(",");
+      const b64 = comma !== -1 ? photoSrc.substring(comma + 1) : "";
+      if (b64) photoFolder.file(filename, b64, { base64: true });
+    });
+    csv += `"${r.id}","${r.runner?.staffId || ''}","${r.deliveryType || '街貨'}","${r.binCard}","${r.destination}","${r.completedAt}","${photoFiles.join(';')}"
+`;
+  });
+
+  zip.file("Delivery_Report.csv", "﻿" + csv);
+  const blob = await zip.generateAsync({ type: "blob", mimeType: "application/zip" });
+  const filename = `Delivery_Archive_${selectedDateInput || day}.zip`;
+  const zipFile = new File([blob], filename, { type: "application/zip" });
+
+  if (navigator.canShare && navigator.canShare({ files: [zipFile] })) {
+    try {
+      await navigator.share({
+        title: '每日送貨總表與相片',
+        text: `送貨報表 (${selectedDateInput || day})，共 ${exportRecords.length} 單。`,
+        files: [zipFile]
+      });
+      return;
+    } catch (err) {
+      if (err.name === 'AbortError') return;
+    }
+  }
+
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+
+  document.getElementById('downloadArea').innerHTML = `
+    <div style="background: #f0fdf4; border: 3px solid #10b981; padding: 18px; border-radius: 16px; text-align: center; margin-top: 12px;">
+      <p style="margin: 0 0 12px 0; font-size: 18px; font-weight: bold; color: #065f46;">✅ 壓縮檔已自動下載至手機！</p>
+      <a href="${url}" download="${filename}" style="display: block; background: #059669; color: white; padding: 18px; border-radius: 14px; font-weight: 900; text-decoration: none; font-size: 20px;">
+        📥 點擊儲存報表壓縮檔 (${filename})
+      </a>
+    </div>
+  `;
+}
+</script>
+</body>
+</html>
