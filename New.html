@@ -76,6 +76,7 @@
 <body>
 
 <input type="file" id="nativeCameraInput" accept="image/*" capture="environment" class="hidden" onchange="handlePhotoFile(event)">
+<input type="file" id="nativeProofInput" accept="image/*" capture="environment" class="hidden" onchange="handleNativeProofFile(event)">
 
 <div id="login" class="login">
   <div class="loginbox">
@@ -219,12 +220,13 @@
 <div id="proofCamera" class="overlay hidden">
   <div class="scanbox">
     <h3>即時拍照存證</h3>
-    <video id="proofVideo" autoplay muted playsinline style="width:100%; height:300px; object-fit:cover; border-radius:16px; background:#000;"></video>
+    <video id="proofVideo" autoplay muted playsinline style="width:100%; aspect-ratio:4/3; max-height:360px; object-fit:contain; border-radius:16px; background:#000;"></video>
     <canvas id="proofCanvas" class="hidden"></canvas>
-    <div class="row" style="margin-top: 20px;">
+    <div class="row" style="margin-top: 16px;">
       <button type="button" class="button-action" style="flex:1;" onclick="closeProofCamera()">取消</button>
       <button type="button" class="complete-btn" style="flex:2;" onclick="takeProofPhoto()">📸 拍照</button>
     </div>
+    <button type="button" class="button-action" style="width:100%; margin-top:12px; padding:12px; border-color:#0f172a; color:#0f172a;" onclick="openNativeProofCamera()">📱 鏡頭仍放大？改用手機原生相機</button>
   </div>
 </div>
 
@@ -456,11 +458,63 @@ async function openProofCamera() {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return alert('此瀏覽器不支援即時相機，請用支援相機嘅瀏覽器開啟');
   document.getElementById('proofCamera').classList.remove('hidden');
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: {
+        facingMode: { ideal: 'environment' },
+        width: { ideal: 1280 },
+        height: { ideal: 960 }
+      },
+      audio: false
+    });
     const video = document.getElementById('proofVideo');
     video.srcObject = stream;
     await video.play();
-  } catch (e) { alert('無法開啟相機，請檢查相機權限'); closeProofCamera(); }
+
+    // 嘗試重設鏡頭縮放至 1x（若裝置/瀏覽器支援）
+    const track = stream.getVideoTracks()[0];
+    if (track && typeof track.getCapabilities === 'function' && typeof track.applyConstraints === 'function') {
+      const caps = track.getCapabilities();
+      if (caps && caps.zoom) {
+        const targetZoom = Math.min(Math.max(1, caps.zoom.min ?? 1), caps.zoom.max ?? 1);
+        try {
+          await track.applyConstraints({ advanced: [{ zoom: targetZoom }] });
+        } catch (_) {}
+      }
+    }
+  } catch (e) {
+    alert('無法開啟相機，請檢查相機權限');
+    closeProofCamera();
+  }
+}
+
+function openNativeProofCamera() {
+  closeProofCamera();
+  const input = document.getElementById('nativeProofInput');
+  input.value = '';
+  input.click();
+}
+
+function handleNativeProofFile(event) {
+  const file = event.target && event.target.files && event.target.files[0];
+  if (!file) return;
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = () => {
+    const canvas = document.getElementById('proofCanvas');
+    const MAX_W = 1024;
+    const scale = img.width > MAX_W ? MAX_W / img.width : 1;
+    canvas.width = Math.round(img.width * scale);
+    canvas.height = Math.round(img.height * scale);
+    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+    photos.push(canvas.toDataURL('image/jpeg', 0.65));
+    URL.revokeObjectURL(url);
+    renderPhotos();
+  };
+  img.onerror = () => {
+    URL.revokeObjectURL(url);
+    alert('讀取相片失敗，請再試一次');
+  };
+  img.src = url;
 }
 
 function takeProofPhoto() {
@@ -680,7 +734,6 @@ function renderPickerCanvasAndBox() {
   boxEl.style.width = boxW + 'px';
   boxEl.style.height = boxH + 'px';
 
-  // 外圍遮罩，清楚標示實際送入解碼器的範圍
   maskTop.style.cssText = `left:${offsetX}px;top:${offsetY}px;width:${canvasRect.width}px;height:${Math.max(0, boxTop - offsetY)}px;`;
   const bottomTop = boxTop + boxH;
   maskBottom.style.cssText = `left:${offsetX}px;top:${bottomTop}px;width:${canvasRect.width}px;height:${Math.max(0, offsetY + canvasRect.height - bottomTop)}px;`;
@@ -731,7 +784,6 @@ function setupPickerPointerEvents() {
     isDraggingPicker = false;
     dragStartNorm = null;
     if (!pickerImg || isBusyScanning || isDoneWithTarget) return;
-    // 防手震：短暫延遲 140ms，避免拖曳路過隔壁格時立刻觸發
     scanDebounceTimer = setTimeout(() => {
       scanDebounceTimer = null;
       if (pickerImg && !isBusyScanning && !isDoneWithTarget) runAutoScanOnSelectedCell();
@@ -757,7 +809,6 @@ function closePhotoPicker() {
   if (currentObjectUrl) { URL.revokeObjectURL(currentObjectUrl); currentObjectUrl = null; }
 }
 
-// ================= 🌟 極速精準雙引擎掃描 (先快後準 + 反光抗干擾 + 嚴格框內) =================
 function getZXingReader() {
   if (!window.ZXing) return null;
   if (zxingReaderSingleton) return zxingReaderSingleton;
@@ -857,7 +908,6 @@ async function decodeCroppedCell(sourceEl, sx, sy, sw, sh, onProgress) {
     return { text: null, noEngine: true };
   }
 
-  // 第 1 步：標準對比 + 原生/ZXing
   if (onProgress) onProgress('極速掃描中...');
   const fastCvs = buildFastHighContrastCanvas(sourceEl, sx, sy, sw, sh, 1.2);
   const nativeHit = await decodeWithNativeDetector(fastCvs);
@@ -867,7 +917,6 @@ async function decodeCroppedCell(sourceEl, sx, sy, sw, sh, onProgress) {
   const zxingHit1 = await decodeWithZXing(fastUrl);
   if (zxingHit1) return { text: zxingHit1, noEngine: false };
 
-  // 第 2 步：反光補強（裁掉上下 14% 避開相鄰格線與文字）
   if (onProgress) onProgress('反光補強掃描中...');
   const trimH = sh * 0.14;
   const antiGlareCvs = buildFastHighContrastCanvas(sourceEl, sx, sy + trimH, sw, Math.max(10, sh - trimH * 2), 1.5);
