@@ -3,16 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>極簡送貨與驗證系統 (實時瞄準極速版 + 500+筆儲存)</title>
-<script src="https://unpkg.com/@zxing/library@latest" onerror="loadZxingFallback()"></script>
-<script>
-function loadZxingFallback() {
-  if (window.ZXing) return;
-  const s = document.createElement('script');
-  s.src = 'https://cdn.jsdelivr.net/npm/@zxing/library@latest/umd/index.min.js';
-  document.head.appendChild(s);
-}
-</script>
+<title>極簡送貨與驗證系統 (極速精準 + 500+筆儲存版)</title>
+<script src="https://unpkg.com/@zxing/library@latest"></script>
+<script src="https://cdn.jsdelivr.net/npm/quagga@0.12.1/dist/quagga.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 
 <style>
@@ -48,114 +41,32 @@ function loadZxingFallback() {
   .hint { font-size: 15px; color: var(--muted); line-height: 1.5; }
   .row { display: flex; gap: 10px; margin-top: 14px; width: 100%; }
   .row input, .row select { flex: 1; min-width: 0; background: #f1f5f9; border: 2px solid #cbd5e1; border-radius: 16px; padding: 16px; font-size: 18px; outline: none; font-weight: bold; }
-  .status { margin-top: 12px; padding: 14px 16px; border-radius: 14px; font-weight: 900; font-size: 18px; display: flex; justify-content: space-between; align-items: center; }
+  .status { margin-top: 12px; padding: 14px 16px; border-radius: 14px; font-weight: 900; font-size: 17px; display: flex; justify-content: space-between; align-items: center; }
   .ok { background: #d1fae5; color: #065f46; border: 2px solid #10b981; }
   .bad { background: #fee2e2; color: #991b1b; border: 2px solid #ef4444; }
   .tag-nonhub { display: inline-block; background: #f59e0b; color: #fff; padding: 4px 10px; border-radius: 8px; font-size: 14px; font-weight: bold; margin-left: 8px; }
   .tag-type { display: inline-block; background: #0284c7; color: #fff; padding: 4px 10px; border-radius: 8px; font-size: 14px; font-weight: bold; margin-left: 8px; }
-  .camera { width: 100%; height: 100px; border: 3px dashed #94a3b8; border-radius: 16px; background: #f8fafc; font-size: 19px; color: #334155; font-weight: 900; display: flex; align-items: center; justify-content: center; margin-top: 14px; cursor: pointer; }
+  .camera { width: 100%; height: 100px; border: 3px dashed #94a3b8; border-radius: 16px; background: #f8fafc; font-size: 18px; color: #334155; font-weight: 900; display: flex; align-items: center; justify-content: center; margin-top: 14px; cursor: pointer; }
   .photos { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 14px; }
-  .photo { position: relative; width: 84px; height: 84px; }
+  .photo { position: relative; width: 80px; height: 80px; }
   .photo img { width: 100%; height: 100%; object-fit: cover; border-radius: 12px; border: 2px solid #cbd5e1; cursor: pointer; }
-  .photo button { position: absolute; right: -6px; top: -6px; border: 0; border-radius: 50%; background: #000; color: #fff; width: 28px; height: 28px; cursor: pointer; font-size: 15px; font-weight: bold; }
+  .photo button { position: absolute; right: -6px; top: -6px; border: 0; border-radius: 50%; background: #000; color: #fff; width: 26px; height: 26px; cursor: pointer; font-size: 14px; font-weight: bold; }
   .btn-group { display: flex; flex-direction: column; gap: 12px; margin-top: 20px; }
   .complete-btn { width: 100%; border: 0; border-radius: 16px; background: var(--ok); color: #fff; font-weight: 900; padding: 18px; font-size: 20px; cursor: pointer; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
   .wechat-btn { width: 100%; border: 0; border-radius: 16px; background: var(--wechat); color: #fff; font-weight: 900; padding: 18px; font-size: 20px; cursor: pointer; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
   .history-wechat-btn { width: 100%; border: 0; border-radius: 12px; background: var(--wechat); color: #fff; font-weight: 900; padding: 12px; font-size: 16px; cursor: pointer; margin-top: 12px; }
   button:disabled { background: #e2e8f0 !important; color: #94a3b8 !important; cursor: not-allowed; box-shadow: none !important; }
-  .button-action { background: #fff; border: 3px solid #0284c7; color: #0284c7; padding: 18px; border-radius: 16px; font-weight: 900; font-size: 20px; text-align: center; cursor: pointer; }
+  .button-action { background: #fff; border: 3px solid #0284c7; color: #0284c7; padding: 16px; border-radius: 16px; font-weight: 900; font-size: 18px; text-align: center; cursor: pointer; }
   .export-btn { width: 100%; border: 0; border-radius: 16px; background: #059669; color: #fff; font-weight: 900; padding: 16px; font-size: 18px; cursor: pointer; text-align: center; margin-top: 14px; }
   .admin-btn { width: 100%; border: 0; border-radius: 16px; background: #dc2626; color: #fff; font-weight: 900; padding: 16px; font-size: 18px; cursor: pointer; text-align: center; margin-top: 14px; }
   .hidden { display: none !important; }
-  .overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.88); z-index: 20; padding: 12px; display: flex; align-items: center; justify-content: center; }
-  .scanbox { width: min(100%, 520px); background: #fff; border-radius: 24px; padding: 18px; position: relative; z-index: 21; max-height: 94vh; overflow-y: auto; }
-  .scanbox h3 { font-size: 22px; margin: 4px 0 8px; text-align: center; color: #0f172a; }
-
-  .live-viewport {
-    position: relative;
-    width: 100%;
-    height: 310px;
-    background: #000;
-    border-radius: 18px;
-    overflow: hidden;
-    touch-action: manipulation;
-    cursor: pointer;
-  }
-  .live-viewport video {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    transform-origin: center center;
-    transition: transform 0.15s ease-out;
-  }
-  .aim-mask {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    display: flex;
-    flex-direction: column;
-  }
-  .aim-shade { flex: 1; background: rgba(15, 23, 42, 0.56); }
-  .aim-middle { height: 78px; display: flex; }
-  .aim-side { width: 7%; background: rgba(15, 23, 42, 0.56); }
-  .aim-slot {
-    flex: 1;
-    border: 4px solid #38bdf8;
-    border-radius: 12px;
-    position: relative;
-    box-shadow: 0 0 0 2px rgba(255,255,255,0.4) inset;
-  }
-  .aim-slot.locked {
-    border-color: #10b981;
-    background: rgba(16, 185, 129, 0.22);
-  }
-  .aim-laser {
-    position: absolute;
-    left: 6%;
-    right: 6%;
-    top: 50%;
-    height: 3px;
-    background: #ef4444;
-    box-shadow: 0 0 8px #ef4444;
-  }
-  .zoom-bar {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 8px;
-    margin-top: 10px;
-  }
-  .zoom-btn {
-    border: 2px solid #cbd5e1;
-    background: #f1f5f9;
-    color: #0f172a;
-    border-radius: 12px;
-    padding: 12px 8px;
-    font-size: 18px;
-    font-weight: 900;
-    cursor: pointer;
-  }
-  .zoom-btn.active {
-    background: #0284c7;
-    color: #fff;
-    border-color: #0284c7;
-  }
-  .confirm-banner {
-    margin-top: 14px;
-    padding: 16px;
-    border-radius: 16px;
-    background: #ecfdf5;
-    border: 3px solid #10b981;
-    text-align: center;
-  }
-  .confirm-code {
-    font-size: 30px;
-    font-weight: 900;
-    color: #065f46;
-    letter-spacing: 0.04em;
-    margin: 6px 0 12px;
-    word-break: break-all;
-  }
-
+  .overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 20; padding: 16px; display: flex; align-items: center; justify-content: center; }
+  .scanbox { width: min(100%, 520px); background: #fff; border-radius: 24px; padding: 20px; position: relative; z-index: 21; max-height: 92vh; overflow-y: auto; }
+  .scanbox h3 { font-size: 21px; margin: 4px 0 8px; text-align: center; }
+  .picker-stage { position: relative; width: 100%; background: #0f172a; border-radius: 14px; overflow: hidden; touch-action: none; user-select: none; cursor: crosshair; }
+  .picker-stage canvas { display: block; width: 100%; height: auto; max-height: 54vh; object-fit: contain; margin: auto; pointer-events: none; }
+  .picker-mask { position: absolute; background: rgba(15, 23, 42, 0.52); pointer-events: none; }
+  .picker-box { position: absolute; border: 3px solid #ef4444; background: rgba(239, 68, 68, 0.14); pointer-events: none; border-radius: 6px; box-shadow: 0 0 0 1px rgba(255,255,255,0.6); }
   .success { position: fixed; left: 20px; right: 20px; bottom: 24px; max-width: 500px; margin: auto; background: #059669; color: white; padding: 18px; border-radius: 18px; font-weight: 900; font-size: 20px; z-index: 30; text-align: center; box-shadow: 0 10px 15px rgba(0,0,0,0.2); }
   .login { min-height: 100vh; background: #0f172a; display: flex; align-items: center; justify-content: center; padding: 20px; }
   .loginbox { background: #fff; padding: 30px; border-radius: 28px; width: 100%; max-width: 460px; }
@@ -164,13 +75,15 @@ function loadZxingFallback() {
 </head>
 <body>
 
+<input type="file" id="nativeCameraInput" accept="image/*" capture="environment" class="hidden" onchange="handlePhotoFile(event)">
+
 <div id="login" class="login">
   <div class="loginbox">
     <div class="eyebrow">送貨管理系統</div>
     <h1 style="font-size: 24px;">請輸入員工編號</h1>
     <div class="row">
       <input type="text" inputmode="numeric" pattern="[0-9]*" id="staff" placeholder="請輸入員工編號" oninput="checkStaffSavedType()">
-      <button type="button" class="button-action" style="padding: 14px 16px; font-size: 18px;" onclick="openLiveScanner('staff')">📷 掃描</button>
+      <button type="button" class="button-action" onclick="openPickerFlow('staff')">📷 影相掃描</button>
     </div>
     <div style="margin-top: 20px;">
       <label class="hint" style="font-weight: bold; font-size: 18px; display: block; margin-bottom: 8px; color: #0f172a;">選擇貨物類型：</label>
@@ -187,7 +100,7 @@ function loadZxingFallback() {
 
 <div id="app" class="app hidden">
   <header class="head">
-    <div class="eyebrow">精簡版送貨系統 (實時瞄準極速版 + 500+筆)</div>
+    <div class="eyebrow">精簡版送貨系統 (極速精準 + 500+筆儲存版)</div>
     <h1>目的地對比與拍照驗證</h1>
     <div class="runner">
       <div>
@@ -210,8 +123,8 @@ function loadZxingFallback() {
     <section class="card">
       <div class="step">第一步</div>
       <div class="title">掃描貨卡 (送貨點)</div>
-      <div class="button-action" style="margin-top: 12px;" onclick="openLiveScanner('bincard')">
-        📷 對準掃描貨卡條碼
+      <div class="button-action" style="margin-top: 12px;" onclick="openPickerFlow('bincard')">
+        📷 影相揀格掃描貨卡
       </div>
       <div id="binCardStatus"></div>
     </section>
@@ -220,8 +133,8 @@ function loadZxingFallback() {
       <div class="step">第二步</div>
       <div class="title">驗證目的地條碼</div>
       <div class="hint">必須與第一步的貨卡目的地一致。</div>
-      <div class="button-action" style="margin-top: 12px;" onclick="openLiveScanner('dest')">
-        📍 對準掃描目的地條碼
+      <div class="button-action" style="margin-top: 12px;" onclick="openPickerFlow('dest')">
+        📍 影相揀格掃描目的地
       </div>
       <div id="destStatus"></div>
     </section>
@@ -274,51 +187,32 @@ function loadZxingFallback() {
   </div>
 </div>
 
-<div id="liveScannerModal" class="overlay hidden">
+<div id="photoPickerModal" class="overlay hidden">
   <div class="scanbox">
-    <h3 id="liveScannerTitle">保持約 20–30cm，對準中間紅線</h3>
+    <h3 id="pickerTitle">點一下或拖框條碼，放手即掃描</h3>
     <p class="hint" style="text-align:center; margin:0 0 10px; font-weight:bold; color:#0f172a;">
-      💡 拉遠至清晰再揀 1.5x / 2x 放大，點畫面可重對焦
+      💡 紅框左右留少少白邊、上下只包條碼（避開中文字及反光）。
     </p>
 
-    <div class="live-viewport" onclick="triggerRefocus()">
-      <video id="liveScanVideo" autoplay muted playsinline></video>
-      <div class="aim-mask">
-        <div class="aim-shade"></div>
-        <div class="aim-middle">
-          <div class="aim-side"></div>
-          <div id="aimSlotBox" class="aim-slot">
-            <div class="aim-laser"></div>
-          </div>
-          <div class="aim-side"></div>
-        </div>
-        <div class="aim-shade"></div>
-      </div>
+    <div id="pickerStage" class="picker-stage">
+      <canvas id="pickerCanvas"></canvas>
+      <div id="maskTop" class="picker-mask"></div>
+      <div id="maskBottom" class="picker-mask"></div>
+      <div id="maskLeft" class="picker-mask"></div>
+      <div id="maskRight" class="picker-mask"></div>
+      <div id="pickerBox" class="picker-box"></div>
     </div>
 
-    <div class="zoom-bar">
-      <button type="button" id="zoomBtn1" class="zoom-btn active" onclick="setScannerZoom(1)">1x 正常</button>
-      <button type="button" id="zoomBtn15" class="zoom-btn" onclick="setScannerZoom(1.5)">1.5x 拉近</button>
-      <button type="button" id="zoomBtn2" class="zoom-btn" onclick="setScannerZoom(2)">2x 特寫</button>
-    </div>
-
-    <div id="liveScanStatus" class="hint" style="text-align:center; margin-top:10px; font-weight:900; font-size:17px; color:#0284c7;">
-      正在啟動鏡頭自動對焦...
-    </div>
-
-    <div id="scanConfirmBox" class="confirm-banner hidden">
-      <div style="font-size:16px; font-weight:900; color:#065f46;">✅ 已鎖定條碼，請核對：</div>
-      <div id="confirmedBarcodeText" class="confirm-code">-</div>
-      <div class="row" style="margin-top:0;">
-        <button type="button" class="button-action" style="flex:1; padding:14px; font-size:18px; border-color:#d97706; color:#b45309;" onclick="resumeLiveScanning()">🔄 唔啱，重掃</button>
-        <button type="button" class="complete-btn" style="flex:1.4; padding:14px; font-size:20px;" onclick="confirmAndApplyScanned()">✓ 確認採用</button>
-      </div>
+    <div id="pickerStatusMsg" class="hint" style="text-align:center; margin-top:10px; font-weight:900; color:#0284c7;">
+      請先影相
     </div>
 
     <div class="row" style="margin-top:12px;">
-      <button type="button" id="torchBtn" class="button-action hidden" style="flex:1; padding:14px; font-size:17px; border-color:#f59e0b; color:#b45309;" onclick="toggleTorch()">🔦 開電筒</button>
-      <button type="button" class="button-action" style="flex:1; padding:14px; font-size:18px; border-color:#dc2626; color:#dc2626;" onclick="closeLiveScanner()">關閉鏡頭</button>
+      <button type="button" class="complete-btn" style="flex:1; padding:14px; font-size:17px;" onclick="runAutoScanOnSelectedCell()">🔍 掃描紅框</button>
+      <button type="button" class="button-action" style="flex:1; padding:14px; font-size:17px;" onclick="triggerNativeCamera()">📸 重影</button>
     </div>
+
+    <button type="button" class="button-action" style="width:100%; margin-top:12px; padding:12px; border-color:#64748b; color:#334155;" onclick="closePhotoPicker()">關閉</button>
   </div>
 </div>
 
@@ -337,12 +231,20 @@ function loadZxingFallback() {
 <div id="success" class="success hidden">🎉 送貨記錄已成功完成！</div>
 
 <script>
+window.addEventListener('error', function(e) {
+  const st = document.getElementById('pickerStatusMsg');
+  if (st) { st.style.color = '#dc2626'; st.textContent = '腳本錯誤：' + e.message; }
+});
+
 let runner = null;
 let binCard = null;
 let isNonHub = false;
 let destination = null;
 let photos = [];
 let scanTarget = null;
+let isBusyScanning = false;
+let isDoneWithTarget = false;
+let currentObjectUrl = null;
 
 const key = 'simple_delivery_v4';
 const DB_NAME = 'SimpleDeliveryDB_v4';
@@ -351,20 +253,16 @@ let dbInstance = null;
 let records = [];
 const day = new Date().toLocaleDateString('sv-SE');
 
-let liveStream = null;
-let liveVideoTrack = null;
-let torchOn = false;
-let currentZoom = 1;
-let hardwareZoomSupported = false;
-let scanLoopTimer = null;
-let scanSeq = 0;
-let isDecodingFrame = false;
-let isScannerPaused = false;
-let pendingConfirmedCode = '';
+const DEFAULT_BOX = { x: 0.14, y: 0.45, w: 0.72, h: 0.10 };
+let pickerImg = null;
+let pickerBoxNorm = { ...DEFAULT_BOX };
+let isDraggingPicker = false;
+let dragStartNorm = null;
+let dragMovedEnough = false;
+let scanDebounceTimer = null;
 let zxingReaderSingleton = null;
-let nativeDetectorSingleton = null;
-const roiCanvas = document.createElement('canvas');
 
+// ================= 🌟 IndexedDB 儲存引擎 (支援 500+ 筆/日) =================
 function openDeliveryDB() {
   return new Promise((resolve, reject) => {
     if (dbInstance) return resolve(dbInstance);
@@ -377,7 +275,10 @@ function openDeliveryDB() {
         store.createIndex('completedAt', 'completedAt', { unique: false });
       }
     };
-    req.onsuccess = (e) => { dbInstance = e.target.result; resolve(dbInstance); };
+    req.onsuccess = (e) => {
+      dbInstance = e.target.result;
+      resolve(dbInstance);
+    };
     req.onerror = () => reject(req.error);
   });
 }
@@ -387,7 +288,8 @@ async function loadRecordsFromDB() {
     const db = await openDeliveryDB();
     const list = await new Promise((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, 'readonly');
-      const req = tx.objectStore(STORE_NAME).getAll();
+      const store = tx.objectStore(STORE_NAME);
+      const req = store.getAll();
       req.onsuccess = () => resolve(req.result || []);
       req.onerror = () => reject(req.error);
     });
@@ -402,7 +304,8 @@ async function saveRecordToDB(rec) {
   const db = await openDeliveryDB();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, 'readwrite');
-    const req = tx.objectStore(STORE_NAME).put(rec);
+    const store = tx.objectStore(STORE_NAME);
+    const req = store.put(rec);
     req.onsuccess = () => resolve(true);
     req.onerror = () => reject(req.error);
   });
@@ -427,33 +330,23 @@ function playBeep() {
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = 'sine'; osc.frequency.setValueAtTime(1050, ctx.currentTime);
-    gain.gain.setValueAtTime(0.18, ctx.currentTime);
+    gain.gain.setValueAtTime(0.15, ctx.currentTime);
     osc.connect(gain); gain.connect(ctx.destination);
-    osc.start(); osc.stop(ctx.currentTime + 0.14);
+    osc.start(); osc.stop(ctx.currentTime + 0.12);
   } catch (e) {}
 }
 
-function playErrorBeep() {
-  try {
-    const ctx = new (window.AudioContext || window.webkitAudioContext)();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sawtooth'; osc.frequency.setValueAtTime(280, ctx.currentTime);
-    gain.gain.setValueAtTime(0.22, ctx.currentTime);
-    osc.connect(gain); gain.connect(ctx.destination);
-    osc.start(); osc.stop(ctx.currentTime + 0.35);
-  } catch (e) {}
-}
-
-function esc(s) {
-  return String(s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
-}
+function esc(s) { return String(s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])); }
 
 async function init() {
   await loadRecordsFromDB();
   const r = JSON.parse(localStorage.getItem(key + '_runner') || 'null');
   if (r && r.date === day) { runner = r; showApp(); }
   document.getElementById('exportDate').value = new Date().toISOString().slice(0, 10);
+  setupPickerPointerEvents();
+  window.addEventListener('resize', () => {
+    if (pickerImg && !document.getElementById('photoPickerModal').classList.contains('hidden')) { renderPickerCanvasAndBox(); }
+  });
 }
 init();
 
@@ -542,9 +435,7 @@ function verifyMatch() {
   if (binCard.code.toLowerCase() === destination.code.toLowerCase()) {
     destStatus.innerHTML = `<div class="status ok"><span>✓ 驗證成功 (對應一致): ${esc(destination.code)}</span><b onclick="resetDestination()" style="cursor:pointer; font-size:24px;">×</b></div>`;
   } else {
-    playErrorBeep();
-    if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
-    destStatus.innerHTML = `<div class="status bad"><span>❌ 驗證失敗：目的地 (${esc(destination.code)}) 不匹配！</span><b onclick="resetDestination()" style="cursor:pointer; font-size:24px;">×</b></div>`;
+    destStatus.innerHTML = `<div class="status bad"><span>❌ 驗證失敗：目的地不匹配！</span><b onclick="resetDestination()" style="cursor:pointer; font-size:24px;">×</b></div>`;
   }
 }
 
@@ -557,305 +448,6 @@ function validateForm() {
   }
   document.getElementById('completeBtn').disabled = !isReady;
   document.getElementById('wechatBtn').disabled = !isReady;
-}
-
-function isPlausibleBarcode(raw) {
-  const s = (raw || '').trim();
-  if (s.length < 3 || s.length > 64) return false;
-  const validChars = s.match(/[A-Za-z0-9\-_\/ ]/g) || [];
-  return (validChars.length / s.length) >= 0.8;
-}
-
-function getZXingReader() {
-  if (!window.ZXing) return null;
-  if (zxingReaderSingleton) return zxingReaderSingleton;
-  const hints = new Map();
-  hints.set(ZXing.DecodeHintType.TRY_HARDER, false);
-  hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [
-    ZXing.BarcodeFormat.CODE_128,
-    ZXing.BarcodeFormat.CODE_39,
-    ZXing.BarcodeFormat.EAN_13,
-    ZXing.BarcodeFormat.EAN_8,
-    ZXing.BarcodeFormat.UPC_A,
-    ZXing.BarcodeFormat.ITF
-  ]);
-  zxingReaderSingleton = new ZXing.BrowserMultiFormatReader(hints);
-  return zxingReaderSingleton;
-}
-
-function getNativeDetector() {
-  if (!('BarcodeDetector' in window)) return null;
-  if (nativeDetectorSingleton) return nativeDetectorSingleton;
-  try {
-    nativeDetectorSingleton = new BarcodeDetector({
-      formats: ['code_128', 'code_39', 'ean_13', 'ean_8', 'upc_a', 'itf']
-    });
-  } catch (e) { nativeDetectorSingleton = null; }
-  return nativeDetectorSingleton;
-}
-
-async function pickMainRearCameraDeviceId() {
-  if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return null;
-  try {
-    const devices = await navigator.mediaDevices.enumerateDevices();
-    const cams = devices.filter(d => d.kind === 'videoinput');
-    const rear = cams.filter(d => /back|rear|environment/i.test(d.label));
-    const pool = rear.length ? rear : cams;
-    const mainCam = pool.find(d => !/ultra|wide 0\.5|macro|tele|depth|tof/i.test(d.label));
-    return (mainCam || pool[0] || {}).deviceId || null;
-  } catch (e) {
-    return null;
-  }
-}
-
-function updateZoomButtons() {
-  document.getElementById('zoomBtn1').classList.toggle('active', currentZoom === 1);
-  document.getElementById('zoomBtn15').classList.toggle('active', currentZoom === 1.5);
-  document.getElementById('zoomBtn2').classList.toggle('active', currentZoom === 2);
-}
-
-async function setScannerZoom(zoomLevel) {
-  currentZoom = zoomLevel;
-  updateZoomButtons();
-  const video = document.getElementById('liveScanVideo');
-
-  if (hardwareZoomSupported && liveVideoTrack) {
-    try {
-      const caps = liveVideoTrack.getCapabilities();
-      const targetZoom = Math.min(caps.zoom.max, Math.max(caps.zoom.min, zoomLevel));
-      await liveVideoTrack.applyConstraints({ advanced: [{ zoom: targetZoom }] });
-      video.style.transform = 'scale(1)';
-      return;
-    } catch (e) {}
-  }
-  video.style.transform = zoomLevel > 1 ? `scale(${zoomLevel})` : 'scale(1)';
-}
-
-async function triggerRefocus() {
-  if (!liveVideoTrack || isScannerPaused) return;
-  try {
-    const caps = liveVideoTrack.getCapabilities ? liveVideoTrack.getCapabilities() : {};
-    if (caps.focusMode && caps.focusMode.includes('continuous')) {
-      await liveVideoTrack.applyConstraints({ advanced: [{ focusMode: 'continuous' }] });
-    }
-  } catch (e) {}
-}
-
-async function openLiveScanner(target) {
-  scanTarget = target;
-  scanSeq++;
-  isDecodingFrame = false;
-  isScannerPaused = false;
-  pendingConfirmedCode = '';
-  torchOn = false;
-  currentZoom = 1;
-  hardwareZoomSupported = false;
-  updateZoomButtons();
-
-  document.getElementById('liveScannerTitle').textContent =
-    target === 'staff' ? '保持約 20–30cm，對準員工證紅線' :
-    (target === 'bincard' ? '保持約 20–30cm，對準貨卡紅線' : '保持約 20–30cm，對準目的地紅線');
-
-  document.getElementById('scanConfirmBox').classList.add('hidden');
-  document.getElementById('aimSlotBox').classList.remove('locked');
-  document.getElementById('torchBtn').classList.add('hidden');
-  document.getElementById('torchBtn').textContent = '🔦 開電筒';
-
-  const video = document.getElementById('liveScanVideo');
-  video.style.transform = 'scale(1)';
-
-  const st = document.getElementById('liveScanStatus');
-  st.style.color = '#0284c7';
-  st.textContent = '正在啟動主鏡自動對焦...';
-  document.getElementById('liveScannerModal').classList.remove('hidden');
-
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    st.style.color = '#dc2626';
-    st.textContent = '此瀏覽器不支援實時鏡頭';
-    return;
-  }
-
-  const deviceId = await pickMainRearCameraDeviceId();
-  const videoConstraint = deviceId
-    ? { deviceId: { exact: deviceId }, width: { ideal: 1280 }, height: { ideal: 720 } }
-    : { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } };
-
-  try {
-    liveStream = await navigator.mediaDevices.getUserMedia({ video: videoConstraint, audio: false });
-    video.srcObject = liveStream;
-    await video.play();
-
-    liveVideoTrack = liveStream.getVideoTracks()[0] || null;
-    if (liveVideoTrack && typeof liveVideoTrack.getCapabilities === 'function') {
-      const caps = liveVideoTrack.getCapabilities();
-      if (caps && caps.torch) document.getElementById('torchBtn').classList.remove('hidden');
-      if (caps && caps.zoom && caps.zoom.max > caps.zoom.min) hardwareZoomSupported = true;
-      if (caps && caps.focusMode && caps.focusMode.includes('continuous')) {
-        try { await liveVideoTrack.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }); } catch (e) {}
-      }
-      if (hardwareZoomSupported) {
-        try { await liveVideoTrack.applyConstraints({ advanced: [{ zoom: Math.max(1, caps.zoom.min) }] }); } catch (e) {}
-      }
-    }
-
-    st.textContent = '🔍 實時瞄準中（遠距對焦後可按 1.5x / 2x）';
-    startLiveScanLoop(scanSeq);
-  } catch (err) {
-    st.style.color = '#dc2626';
-    st.textContent = '無法開啟相機，請檢查相機權限';
-  }
-}
-
-async function toggleTorch() {
-  if (!liveVideoTrack) return;
-  try {
-    torchOn = !torchOn;
-    await liveVideoTrack.applyConstraints({ advanced: [{ torch: torchOn }] });
-    document.getElementById('torchBtn').textContent = torchOn ? '💡 關電筒' : '🔦 開電筒';
-  } catch (e) {}
-}
-
-function extractAimRoiToCanvas(video) {
-  const vw = video.videoWidth;
-  const vh = video.videoHeight;
-  if (!vw || !vh) return null;
-
-  // 若為數位變焦回退，按倍率縮小裁切框以對齊畫面所見
-  const effectiveScale = hardwareZoomSupported ? 1 : currentZoom;
-  const cropW = Math.max(120, Math.floor((vw * 0.86) / effectiveScale));
-  const cropH = Math.max(40, Math.floor((vh * 0.24) / effectiveScale));
-  const sx = Math.floor((vw - cropW) / 2);
-  const sy = Math.floor((vh - cropH) / 2);
-
-  const outW = Math.min(640, cropW);
-  const outH = Math.max(64, Math.round(outW * (cropH / cropW)));
-  const padX = 32;
-  const padY = 12;
-
-  roiCanvas.width = outW + padX * 2;
-  roiCanvas.height = outH + padY * 2;
-  const ctx = roiCanvas.getContext('2d');
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, roiCanvas.width, roiCanvas.height);
-  ctx.drawImage(video, sx, sy, cropW, cropH, padX, padY, outW, outH);
-  return roiCanvas;
-}
-
-async function decodeCanvasFast(cvs) {
-  const detector = getNativeDetector();
-  if (detector) {
-    try {
-      const res = await detector.detect(cvs);
-      if (res && res.length > 0 && res[0].rawValue) {
-        const val = res[0].rawValue.trim();
-        if (isPlausibleBarcode(val)) return val;
-      }
-    } catch (e) {}
-    return null;
-  }
-
-  const reader = getZXingReader();
-  if (reader) {
-    try {
-      const url = cvs.toDataURL('image/jpeg', 0.8);
-      const res = await reader.decodeFromImageUrl(url);
-      if (res && res.text) {
-        const val = res.text.trim();
-        if (isPlausibleBarcode(val)) return val;
-      }
-    } catch (e) {}
-  }
-  return null;
-}
-
-function startLiveScanLoop(currentSeq) {
-  if (scanLoopTimer) clearTimeout(scanLoopTimer);
-
-  const tick = async () => {
-    if (currentSeq !== scanSeq || isScannerPaused) return;
-    if (!isDecodingFrame) {
-      const video = document.getElementById('liveScanVideo');
-      if (video && video.readyState >= 2 && video.videoWidth > 0) {
-        isDecodingFrame = true;
-        try {
-          const cvs = extractAimRoiToCanvas(video);
-          if (cvs) {
-            const hit = await decodeCanvasFast(cvs);
-            if (currentSeq === scanSeq && !isScannerPaused && hit) {
-              lockScannedCandidate(hit);
-              return;
-            }
-          }
-        } finally {
-          isDecodingFrame = false;
-        }
-      }
-    }
-    if (currentSeq === scanSeq && !isScannerPaused) {
-      scanLoopTimer = setTimeout(tick, 220);
-    }
-  };
-
-  scanLoopTimer = setTimeout(tick, 180);
-}
-
-function lockScannedCandidate(code) {
-  isScannerPaused = true;
-  pendingConfirmedCode = code;
-  playBeep();
-  if (navigator.vibrate) navigator.vibrate(120);
-
-  document.getElementById('aimSlotBox').classList.add('locked');
-  const st = document.getElementById('liveScanStatus');
-  st.style.color = '#059669';
-  st.textContent = '已鎖定條碼！請核對下方號碼是否正確';
-
-  document.getElementById('confirmedBarcodeText').textContent = code;
-  document.getElementById('scanConfirmBox').classList.remove('hidden');
-}
-
-function resumeLiveScanning() {
-  scanSeq++;
-  isDecodingFrame = false;
-  isScannerPaused = false;
-  pendingConfirmedCode = '';
-
-  document.getElementById('scanConfirmBox').classList.add('hidden');
-  document.getElementById('aimSlotBox').classList.remove('locked');
-  const st = document.getElementById('liveScanStatus');
-  st.style.color = '#0284c7';
-  st.textContent = '🔍 重新掃描中，請對準紅線...';
-  startLiveScanLoop(scanSeq);
-}
-
-function confirmAndApplyScanned() {
-  const val = pendingConfirmedCode;
-  if (!val) return;
-  closeLiveScanner();
-  if (scanTarget === 'staff') {
-    document.getElementById('staff').value = val;
-    checkStaffSavedType();
-  } else if (scanTarget === 'bincard') {
-    applyBinCard(val);
-  } else if (scanTarget === 'dest') {
-    applyDestination(val);
-  }
-}
-
-function closeLiveScanner() {
-  scanSeq++;
-  isDecodingFrame = false;
-  isScannerPaused = true;
-  if (scanLoopTimer) { clearTimeout(scanLoopTimer); scanLoopTimer = null; }
-  if (liveStream) {
-    liveStream.getTracks().forEach(t => t.stop());
-    liveStream = null;
-  }
-  liveVideoTrack = null;
-  torchOn = false;
-  const video = document.getElementById('liveScanVideo');
-  if (video) { video.pause(); video.srcObject = null; video.style.transform = 'scale(1)'; }
-  document.getElementById('liveScannerModal').classList.add('hidden');
 }
 
 async function openProofCamera() {
@@ -1018,6 +610,314 @@ function renderHistory() {
 
 function showImageModal(src) { document.getElementById('modalImg').src = src; document.getElementById('imageModal').classList.remove('hidden'); }
 function closeImageModal() { document.getElementById('imageModal').classList.add('hidden'); }
+
+function isPlausibleBarcode(raw) {
+  const s = (raw || '').trim();
+  if (s.length < 3 || s.length > 64) return false;
+  if (!/^[A-Za-z0-9\-_\/. ]+$/.test(s)) return false;
+  const validChars = s.match(/[A-Za-z0-9\-_\/ ]/g) || [];
+  if (validChars.length / s.length < 0.85) return false;
+  return true;
+}
+
+function applyScannedValue(text) {
+  text = (text || '').trim(); if (!text || isDoneWithTarget) return;
+  if (scanTarget === 'bincard' || scanTarget === 'dest') {
+    const label = scanTarget === 'bincard' ? '貨卡' : '目的地';
+    const ok = confirm(`掃描到${label}條碼：${text}\n是否確認使用？（按「取消」可重揀紅框，避免誤讀隔壁格）`);
+    if (!ok) {
+      isBusyScanning = false;
+      const st = document.getElementById('pickerStatusMsg');
+      if (st) { st.style.color = '#0284c7'; st.textContent = '已取消，請重新拖框或按「掃描紅框」'; }
+      return;
+    }
+  }
+  isDoneWithTarget = true; isBusyScanning = false; playBeep();
+  if (navigator.vibrate) navigator.vibrate(100);
+  if (scanTarget === 'staff') { document.getElementById('staff').value = text; checkStaffSavedType(); }
+  else if (scanTarget === 'bincard') { applyBinCard(text); }
+  else if (scanTarget === 'dest') { applyDestination(text); }
+  closePhotoPicker();
+}
+
+function openPickerFlow(target) {
+  scanTarget = target; isDoneWithTarget = false; isBusyScanning = false;
+  if (scanDebounceTimer) { clearTimeout(scanDebounceTimer); scanDebounceTimer = null; }
+  document.getElementById('pickerTitle').textContent = target === 'staff' ? '影相揀員工證條碼' : (target === 'bincard' ? '影相揀貨卡條碼' : '影相揀目的地條碼');
+  triggerNativeCamera();
+}
+
+function triggerNativeCamera() { if (isDoneWithTarget) return; const input = document.getElementById('nativeCameraInput'); input.value = ''; input.click(); }
+
+function renderPickerCanvasAndBox() {
+  if (!pickerImg) return;
+  const stage = document.getElementById('pickerStage');
+  const canvas = document.getElementById('pickerCanvas');
+  const boxEl = document.getElementById('pickerBox');
+  const maskTop = document.getElementById('maskTop');
+  const maskBottom = document.getElementById('maskBottom');
+  const maskLeft = document.getElementById('maskLeft');
+  const maskRight = document.getElementById('maskRight');
+
+  const natW = pickerImg.naturalWidth || pickerImg.width;
+  const natH = pickerImg.naturalHeight || pickerImg.height;
+  canvas.width = natW; canvas.height = natH;
+  canvas.getContext('2d').drawImage(pickerImg, 0, 0, natW, natH);
+
+  const stageRect = stage.getBoundingClientRect();
+  const canvasRect = canvas.getBoundingClientRect();
+  if (!stageRect.width || !canvasRect.width) return;
+
+  const offsetX = canvasRect.left - stageRect.left;
+  const offsetY = canvasRect.top - stageRect.top;
+  const boxLeft = offsetX + pickerBoxNorm.x * canvasRect.width;
+  const boxTop = offsetY + pickerBoxNorm.y * canvasRect.height;
+  const boxW = pickerBoxNorm.w * canvasRect.width;
+  const boxH = pickerBoxNorm.h * canvasRect.height;
+
+  boxEl.style.left = boxLeft + 'px';
+  boxEl.style.top = boxTop + 'px';
+  boxEl.style.width = boxW + 'px';
+  boxEl.style.height = boxH + 'px';
+
+  // 外圍遮罩，清楚標示實際送入解碼器的範圍
+  maskTop.style.cssText = `left:${offsetX}px;top:${offsetY}px;width:${canvasRect.width}px;height:${Math.max(0, boxTop - offsetY)}px;`;
+  const bottomTop = boxTop + boxH;
+  maskBottom.style.cssText = `left:${offsetX}px;top:${bottomTop}px;width:${canvasRect.width}px;height:${Math.max(0, offsetY + canvasRect.height - bottomTop)}px;`;
+  maskLeft.style.cssText = `left:${offsetX}px;top:${boxTop}px;width:${Math.max(0, boxLeft - offsetX)}px;height:${boxH}px;`;
+  const rightLeft = boxLeft + boxW;
+  maskRight.style.cssText = `left:${rightLeft}px;top:${boxTop}px;width:${Math.max(0, offsetX + canvasRect.width - rightLeft)}px;height:${boxH}px;`;
+}
+
+function getNormPointFromClient(clientX, clientY) {
+  const canvas = document.getElementById('pickerCanvas');
+  const rect = canvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return { x: 0.5, y: 0.5 };
+  const nx = Math.min(0.98, Math.max(0.02, (clientX - rect.left) / rect.width));
+  const ny = Math.min(0.98, Math.max(0.02, (clientY - rect.top) / rect.height));
+  return { x: nx, y: ny };
+}
+
+function setupPickerPointerEvents() {
+  const stage = document.getElementById('pickerStage');
+  if (!stage) return;
+  stage.addEventListener('pointerdown', (e) => {
+    if (!pickerImg || isBusyScanning || isDoneWithTarget) return;
+    if (scanDebounceTimer) { clearTimeout(scanDebounceTimer); scanDebounceTimer = null; }
+    if (typeof stage.setPointerCapture === 'function') { try { stage.setPointerCapture(e.pointerId); } catch (err) {} }
+    isDraggingPicker = true;
+    dragMovedEnough = false;
+    const pt = getNormPointFromClient(e.clientX, e.clientY);
+    dragStartNorm = pt;
+    const defaultW = 0.68; const defaultH = 0.09;
+    pickerBoxNorm = { x: Math.max(0, Math.min(1 - defaultW, pt.x - defaultW / 2)), y: Math.max(0, Math.min(1 - defaultH, pt.y - defaultH / 2)), w: defaultW, h: defaultH };
+    const st = document.getElementById('pickerStatusMsg');
+    st.style.color = '#0284c7'; st.textContent = '拖框對準單一格條碼，放手後掃描...';
+    renderPickerCanvasAndBox();
+  });
+  stage.addEventListener('pointermove', (e) => {
+    if (!isDraggingPicker || !dragStartNorm) return;
+    const pt = getNormPointFromClient(e.clientX, e.clientY);
+    const minX = Math.min(dragStartNorm.x, pt.x); const minY = Math.min(dragStartNorm.y, pt.y);
+    const spanW = Math.abs(pt.x - dragStartNorm.x); const spanH = Math.abs(pt.y - dragStartNorm.y);
+    if (spanW > 0.04 || spanH > 0.025) {
+      dragMovedEnough = true;
+      pickerBoxNorm = { x: Math.max(0, minX), y: Math.max(0, minY), w: Math.max(0.20, Math.min(1 - Math.max(0, minX), spanW)), h: Math.max(0.04, Math.min(1 - Math.max(0, minY), spanH)) };
+      renderPickerCanvasAndBox();
+    }
+  });
+  const onPointerRelease = () => {
+    if (!isDraggingPicker) return;
+    isDraggingPicker = false;
+    dragStartNorm = null;
+    if (!pickerImg || isBusyScanning || isDoneWithTarget) return;
+    // 防手震：短暫延遲 140ms，避免拖曳路過隔壁格時立刻觸發
+    scanDebounceTimer = setTimeout(() => {
+      scanDebounceTimer = null;
+      if (pickerImg && !isBusyScanning && !isDoneWithTarget) runAutoScanOnSelectedCell();
+    }, dragMovedEnough ? 140 : 60);
+  };
+  stage.addEventListener('pointerup', onPointerRelease);
+  stage.addEventListener('pointercancel', onPointerRelease);
+}
+
+function openPhotoPicker(img) {
+  pickerImg = img; isBusyScanning = false; isDoneWithTarget = false;
+  pickerBoxNorm = { ...DEFAULT_BOX };
+  const st = document.getElementById('pickerStatusMsg');
+  st.style.color = '#0284c7'; st.textContent = '已載入相片！點一下或拖框條碼，放手即掃描';
+  document.getElementById('photoPickerModal').classList.remove('hidden');
+  requestAnimationFrame(() => { renderPickerCanvasAndBox(); setTimeout(renderPickerCanvasAndBox, 50); });
+}
+
+function closePhotoPicker() {
+  if (scanDebounceTimer) { clearTimeout(scanDebounceTimer); scanDebounceTimer = null; }
+  document.getElementById('photoPickerModal').classList.add('hidden');
+  pickerImg = null; isBusyScanning = false; isDraggingPicker = false; dragStartNorm = null;
+  if (currentObjectUrl) { URL.revokeObjectURL(currentObjectUrl); currentObjectUrl = null; }
+}
+
+// ================= 🌟 極速精準雙引擎掃描 (先快後準 + 反光抗干擾 + 嚴格框內) =================
+function getZXingReader() {
+  if (!window.ZXing) return null;
+  if (zxingReaderSingleton) return zxingReaderSingleton;
+  const hints = new Map();
+  hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+  hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [
+    ZXing.BarcodeFormat.CODE_128,
+    ZXing.BarcodeFormat.CODE_39,
+    ZXing.BarcodeFormat.EAN_13
+  ]);
+  zxingReaderSingleton = new ZXing.BrowserMultiFormatReader(hints);
+  return zxingReaderSingleton;
+}
+
+function buildFastHighContrastCanvas(sourceEl, sx, sy, sw, sh, contrastBoost = 1.25) {
+  const safeX = Math.max(0, Math.floor(sx));
+  const safeY = Math.max(0, Math.floor(sy));
+  const safeW = Math.max(10, Math.floor(sw));
+  const safeH = Math.max(10, Math.floor(sh));
+
+  const scale = Math.min(2.2, Math.max(1.0, 1100 / safeW));
+  const innerW = Math.floor(safeW * scale);
+  const innerH = Math.floor(safeH * scale);
+  const paddingX = Math.max(96, Math.round(innerW * 0.14));
+  const paddingY = Math.max(32, Math.round(innerH * 0.12));
+
+  const cvs = document.createElement('canvas');
+  cvs.width = innerW + paddingX * 2;
+  cvs.height = innerH + paddingY * 2;
+  const ctx = cvs.getContext('2d', { willReadFrequently: true });
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, cvs.width, cvs.height);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(sourceEl, safeX, safeY, safeW, safeH, paddingX, paddingY, innerW, innerH);
+
+  try {
+    const imgData = ctx.getImageData(paddingX, paddingY, innerW, innerH);
+    const d = imgData.data;
+    for (let i = 0; i < d.length; i += 4) {
+      let g = 0.25 * d[i] + 0.62 * d[i + 1] + 0.13 * d[i + 2];
+      if (g > 230) g = 230 + (g - 230) * 0.25;
+      const v = Math.max(0, Math.min(255, ((g - 128) * contrastBoost) + 128));
+      d[i] = v; d[i + 1] = v; d[i + 2] = v;
+    }
+    ctx.putImageData(imgData, paddingX, paddingY);
+  } catch (e) {}
+
+  return cvs;
+}
+
+async function decodeWithNativeDetector(canvas) {
+  if (!('BarcodeDetector' in window)) return null;
+  try {
+    const detector = new BarcodeDetector({ formats: ['code_128', 'code_39', 'ean_13'] });
+    const barcodes = await detector.detect(canvas);
+    if (barcodes && barcodes.length > 0 && barcodes[0].rawValue) {
+      const val = barcodes[0].rawValue.trim();
+      if (isPlausibleBarcode(val)) return val;
+    }
+  } catch (e) {}
+  return null;
+}
+
+async function decodeWithZXing(url) {
+  const reader = getZXingReader();
+  if (!reader) return null;
+  try {
+    const res = await reader.decodeFromImageUrl(url);
+    if (res && res.text) {
+      const val = res.text.trim();
+      if (isPlausibleBarcode(val)) return val;
+    }
+  } catch (e) {}
+  return null;
+}
+
+function decodeWithQuagga(url) {
+  if (!window.Quagga) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    Quagga.decodeSingle({
+      src: url,
+      numOfWorkers: 0,
+      inputStream: { size: 960, singleChannel: true },
+      locator: { patchSize: 'medium', halfSample: true },
+      decoder: { readers: ["code_128_reader", "code_39_reader"] },
+      locate: false
+    }, function(result) {
+      const code = result && result.codeResult && result.codeResult.code ? result.codeResult.code.trim() : null;
+      resolve(code && isPlausibleBarcode(code) ? code : null);
+    });
+  });
+}
+
+async function decodeCroppedCell(sourceEl, sx, sy, sw, sh, onProgress) {
+  if (!window.ZXing && !window.Quagga && !('BarcodeDetector' in window)) {
+    return { text: null, noEngine: true };
+  }
+
+  // 第 1 步：標準對比 + 原生/ZXing
+  if (onProgress) onProgress('極速掃描中...');
+  const fastCvs = buildFastHighContrastCanvas(sourceEl, sx, sy, sw, sh, 1.2);
+  const nativeHit = await decodeWithNativeDetector(fastCvs);
+  if (nativeHit) return { text: nativeHit, noEngine: false };
+
+  const fastUrl = fastCvs.toDataURL('image/jpeg', 0.92);
+  const zxingHit1 = await decodeWithZXing(fastUrl);
+  if (zxingHit1) return { text: zxingHit1, noEngine: false };
+
+  // 第 2 步：反光補強（裁掉上下 14% 避開相鄰格線與文字）
+  if (onProgress) onProgress('反光補強掃描中...');
+  const trimH = sh * 0.14;
+  const antiGlareCvs = buildFastHighContrastCanvas(sourceEl, sx, sy + trimH, sw, Math.max(10, sh - trimH * 2), 1.5);
+  const antiGlareUrl = antiGlareCvs.toDataURL('image/jpeg', 0.92);
+
+  const zxingHit2 = await decodeWithZXing(antiGlareUrl);
+  if (zxingHit2) return { text: zxingHit2, noEngine: false };
+
+  const quaggaHit = await decodeWithQuagga(antiGlareUrl);
+  if (quaggaHit) return { text: quaggaHit, noEngine: false };
+
+  return { text: null, noEngine: false };
+}
+
+async function runAutoScanOnSelectedCell() {
+  const st = document.getElementById('pickerStatusMsg');
+  if (!pickerImg) { if (st) { st.style.color = '#dc2626'; st.textContent = '未有相片，請先按「重影」'; } return; }
+  if (isBusyScanning || isDoneWithTarget) return;
+  isBusyScanning = true;
+  if (st) { st.style.color = '#0284c7'; st.textContent = '正在極速掃描...'; }
+  try {
+    const natW = pickerImg.naturalWidth || pickerImg.width;
+    const natH = pickerImg.naturalHeight || pickerImg.height;
+    const out = await decodeCroppedCell(pickerImg, pickerBoxNorm.x * natW, pickerBoxNorm.y * natH, pickerBoxNorm.w * natW, pickerBoxNorm.h * natH, (msg) => { if (st) st.textContent = msg; });
+    if (out.text) {
+      if (st) { st.style.color = '#059669'; st.textContent = '✓ 掃描成功：' + out.text; }
+      applyScannedValue(out.text); return;
+    }
+    if (st) { st.style.color = '#dc2626'; st.textContent = out.noEngine ? '此瀏覽器未能載入解碼器' : '未讀到清晰條碼：請紅框只包住單一格條碼並避開反光，或按「重影」'; }
+  } catch (err) {
+    if (st) { st.style.color = '#dc2626'; st.textContent = '掃描出錯，請按「重影」再試'; }
+  } finally { isBusyScanning = false; }
+}
+
+async function handlePhotoFile(event) {
+  const file = event.target && event.target.files && event.target.files[0];
+  if (!file || isDoneWithTarget) return;
+  document.getElementById('photoPickerModal').classList.remove('hidden');
+  const st = document.getElementById('pickerStatusMsg');
+  st.style.color = '#0284c7'; st.textContent = '⏳ 正在載入相片...';
+  if (currentObjectUrl) { URL.revokeObjectURL(currentObjectUrl); currentObjectUrl = null; }
+  try {
+    currentObjectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    await new Promise((resolve, reject) => { img.onload = resolve; img.onerror = reject; img.src = currentObjectUrl; });
+    openPhotoPicker(img);
+  } catch (err) {
+    st.style.color = '#dc2626'; st.textContent = '讀取相片失敗，請按「重影」再試';
+  }
+}
 
 async function exportDeliveryArchive() {
   const selectedDateInput = document.getElementById('exportDate').value;
